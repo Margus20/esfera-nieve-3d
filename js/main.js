@@ -5,9 +5,118 @@ import { initThree, updatePhoto, updateBaseText, updateBaseModel, updateRibbonMo
 import { iniciarProcesoVideo } from './payment.js';
 
 /* ==========================================================================
+   CONSOLA DE DIAGNÓSTICO EN PANTALLA
+   ========================================================================== */
+function crearConsolaDiagnostico() {
+  const consola = document.createElement('div');
+  consola.id = 'consola-diagnostico';
+  consola.style.cssText = `
+    position: fixed;
+    top: 10px;
+    left: 10px;
+    right: 10px;
+    background: rgba(0, 0, 0, 0.9);
+    color: #00ff00;
+    font-family: monospace;
+    font-size: 12px;
+    padding: 10px;
+    border-radius: 8px;
+    z-index: 9999;
+    max-height: 200px;
+    overflow-y: auto;
+    border: 2px solid #00ff00;
+  `;
+  document.body.appendChild(consola);
+  return consola;
+}
+
+function logDiagnostico(mensaje, tipo = 'info') {
+  const consola = document.getElementById('consola-diagnostico');
+  if (!consola) return;
+  
+  const color = tipo === 'error' ? '#ff4444' : tipo === 'warning' ? '#ffaa00' : '#00ff00';
+  const linea = document.createElement('div');
+  linea.style.color = color;
+  linea.style.marginBottom = '4px';
+  linea.textContent = `[${tipo.toUpperCase()}] ${mensaje}`;
+  consola.appendChild(linea);
+  consola.scrollTop = consola.scrollHeight;
+}
+
+// Crear la consola al cargar
+const consolaDiag = crearConsolaDiagnostico();
+logDiagnostico('Consola de diagnóstico iniciada', 'info');
+
+// Verificar si los módulos de Three.js se cargaron
+try {
+  logDiagnostico('Verificando módulos de Three.js...', 'info');
+  
+  // Intentar importar Three.js
+  import('three').then(() => {
+    logDiagnostico('✓ three.module.js cargado correctamente', 'info');
+  }).catch((error) => {
+    logDiagnostico(`✗ Error al cargar three.module.js: ${error.message}`, 'error');
+  });
+  
+  // Verificar OrbitControls
+  import('three/addons/controls/OrbitControls.js').then(() => {
+    logDiagnostico('✓ OrbitControls.js cargado correctamente', 'info');
+  }).catch((error) => {
+    logDiagnostico(`✗ Error al cargar OrbitControls.js: ${error.message}`, 'error');
+  });
+  
+  // Verificar RoomEnvironment
+  import('three/addons/environments/RoomEnvironment.js').then(() => {
+    logDiagnostico('✓ RoomEnvironment.js cargado correctamente', 'info');
+  }).catch((error) => {
+    logDiagnostico(`✗ Error al cargar RoomEnvironment.js: ${error.message}`, 'error');
+  });
+  
+} catch (error) {
+  logDiagnostico(`✗ Error general: ${error.message}`, 'error');
+}
+
+// Verificar si el contenedor del canvas existe
+if (document.getElementById('canvas-container')) {
+  logDiagnostico('✓ Contenedor canvas-container encontrado', 'info');
+} else {
+  logDiagnostico('✗ Contenedor canvas-container NO encontrado', 'error');
+}
+
+// Verificar si los archivos existen haciendo peticiones
+async function verificarArchivosLocales() {
+  const archivos = [
+    './three.module.js',
+    './OrbitControls.js',
+    './RoomEnvironment.js'
+  ];
+  
+  for (const archivo of archivos) {
+    try {
+      const respuesta = await fetch(archivo, { method: 'HEAD' });
+      if (respuesta.ok) {
+        logDiagnostico(`✓ ${archivo} existe en el servidor`, 'info');
+      } else {
+        logDiagnostico(`✗ ${archivo} NO encontrado (status: ${respuesta.status})`, 'error');
+      }
+    } catch (error) {
+      logDiagnostico(`✗ Error al verificar ${archivo}: ${error.message}`, 'error');
+    }
+  }
+}
+
+verificarArchivosLocales();
+
+/* ==========================================================================
    1. INICIALIZACIÓN DEL MOTOR 3D
    ========================================================================== */
-initThree();
+try {
+  logDiagnostico('Iniciando motor 3D...', 'info');
+  initThree();
+  logDiagnostico('✓ Motor 3D iniciado sin errores', 'info');
+} catch (error) {
+  logDiagnostico(`✗ Error al iniciar motor 3D: ${error.message}`, 'error');
+}
 
 /* ==========================================================================
    2. EVENTOS DE LA INTERFAZ (FOTO Y TEXTO)
@@ -26,6 +135,7 @@ dom.photoInput.addEventListener("change", (e) => {
       
       shake3DSnow();    // Agita la nieve al poner la foto
       dom.setStatus("Foto cargada. Personaliza y pulsa 'Armar Esfera'.");
+      logDiagnostico('✓ Foto cargada y enviada a Three.js', 'info');
     };
     img.src = event.target.result;
   };
