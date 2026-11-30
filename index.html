@@ -101,6 +101,77 @@
     Usa únicamente fotos propias o con permiso para compartir con tus familiares.
   </footer>
 
+  <!-- CONSOLA DE DIAGNÓSTICO (script normal, se ejecuta SIEMPRE, aunque el módulo falle) -->
+  <script>
+    (function() {
+      var consola = document.createElement('div');
+      consola.id = 'consola-diagnostico';
+      consola.style.cssText = 'position:fixed;top:10px;left:10px;right:10px;background:rgba(0,0,0,0.92);color:#00ff00;font-family:monospace;font-size:12px;padding:10px;border-radius:8px;z-index:9999;max-height:220px;overflow-y:auto;border:2px solid #00ff00;';
+      document.body.appendChild(consola);
+
+      function log(mensaje, tipo) {
+        tipo = tipo || 'info';
+        var color = tipo === 'error' ? '#ff5555' : tipo === 'warning' ? '#ffaa00' : '#00ff00';
+        var linea = document.createElement('div');
+        linea.style.color = color;
+        linea.style.marginBottom = '4px';
+        linea.style.wordBreak = 'break-all';
+        linea.textContent = '[' + tipo.toUpperCase() + '] ' + mensaje;
+        consola.appendChild(linea);
+        consola.scrollTop = consola.scrollHeight;
+      }
+
+      log('Diagnóstico iniciado (script independiente)', 'info');
+
+      // Capturar errores globales, incluidos los de importación de módulos
+      window.addEventListener('error', function(e) {
+        var msg = e.message || (e.error && e.error.message) || 'Error desconocido';
+        log('ERROR DETECTADO: ' + msg, 'error');
+        if (e.filename) log('  en archivo: ' + e.filename, 'warning');
+      });
+      window.addEventListener('unhandledrejection', function(e) {
+        log('RECHAZO sin manejar: ' + (e.reason && e.reason.message ? e.reason.message : e.reason), 'error');
+      });
+
+      // Mostrar el importmap que está cargado
+      var mapa = document.querySelector('script[type="importmap"]');
+      if (mapa) {
+        log('Importmap encontrado en la página', 'info');
+        try {
+          var obj = JSON.parse(mapa.textContent);
+          var claves = Object.keys(obj.imports || {});
+          log('  Rutas definidas: ' + claves.join(' | '), 'info');
+        } catch (err) {
+          log('  El importmap tiene error de sintaxis JSON: ' + err.message, 'error');
+        }
+      } else {
+        log('NO se encontró ningún importmap en la página', 'error');
+      }
+
+      // Verificar uno por uno si los tres archivos locales existen en el servidor
+      var archivos = ['./three.module.js', './OrbitControls.js', './RoomEnvironment.js'];
+      function verificar(i) {
+        if (i >= archivos.length) {
+          log('Verificación de archivos terminada', 'info');
+          return;
+        }
+        var url = archivos[i];
+        fetch(url, { method: 'HEAD' }).then(function(r) {
+          if (r.ok) {
+            log('EXISTE: ' + url + ' (tamaño: ' + (r.headers.get('content-length') || 'desconocido') + ' bytes)', 'info');
+          } else {
+            log('NO EXISTE: ' + url + ' (estado HTTP ' + r.status + ')', 'error');
+          }
+          verificar(i + 1);
+        }).catch(function(err) {
+          log('FALLO al consultar ' + url + ': ' + err.message, 'error');
+          verificar(i + 1);
+        });
+      }
+      verificar(0);
+    })();
+  </script>
+
   <!-- Cargamos el archivo principal que orquestará todo -->
   <script type="module" src="js/main.js"></script>
 
