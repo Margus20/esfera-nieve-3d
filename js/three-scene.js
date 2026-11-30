@@ -1,7 +1,134 @@
 import * as THREE from 'three';
-import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { state, THEMES } from './state.js';
+
+/* ==========================================================================
+   ORBIT CONTROLS MÍNIMO INTEGRADO (reemplaza el addon externo corrupto)
+   ========================================================================== */
+class SimpleOrbitControls {
+  constructor(camera, domElement) {
+    this.camera = camera;
+    this.domElement = domElement;
+    this.enabled = true;
+    this.enableDamping = true;
+    this.dampingFactor = 0.05;
+    this.enablePan = false;
+    this.minDistance = 0;
+    this.maxDistance = Infinity;
+    this.maxPolarAngle = Math.PI;
+    this.target = new THREE.Vector3();
+
+    this._spherical = new THREE.Spherical();
+    this._sphericalDelta = new THREE.Spherical();
+    this._scale = 1;
+    this._pointers = [];
+    this._pointerPositions = {};
+    this._prevPinchDist = 0;
+
+    domElement.style.touchAction = 'none';
+
+    domElement.addEventListener('pointerdown', (e) => this._onPointerDown(e));
+    domElement.addEventListener('pointermove', (e) => this._onPointerMove(e));
+    domElement.addEventListener('pointerup', (e) => this._onPointerUp(e));
+    domElement.addEventListener('pointercancel', (e) => this._onPointerUp(e));
+    domElement.addEventListener('wheel', (e) => this._onWheel(e), { passive: false });
+  }
+
+  _onPointerDown(e) {
+    if (!this.enabled) return;
+    this._pointers.push(e.pointerId);
+    this._pointerPositions[e.pointerId] = { x: e.clientX, y: e.clientY };
+    this.domElement.setPointerCapture(e.pointerId);
+    if (this._pointers.length === 2) this._prevPinchDist = this._getPinchDist();
+  }
+
+  _onPointerMove(e) {
+    if (!this.enabled || !this._pointers.includes(e.pointerId)) return;
+    const prev = this._pointerPositions[e.pointerId];
+    const cur = { x: e.clientX, y: e.clientY };
+    this._pointerPositions[e.pointerId] = cur;
+
+    if (this._pointers.length === 1) {
+      const dx = cur.x - prev.x;
+      const dy = cur.y - prev.y;
+      this._sphericalDelta.theta -= 2 * Math.PI * dx / this.domElement.clientHeight;
+      this._sphericalDelta.phi -= 2 * Math.PI * dy / this.domElement.clientHeight;
+    } else if (this._pointers.length === 2) {
+      const dist = this._getPinchDist();
+      if (this._prevPinchDist > 0 && dist > 0) this._scale *= this._prevPinchDist / dist;
+      this._prevPinchDist = dist;
+    }
+  }
+
+  _onPointerUp(e) {
+    const idx = this._pointers.indexOf(e.pointerId);
+    if (idx !== -1) this._pointers.splice(idx, 1);
+    delete this._pointerPositions[e.pointerId];
+    if (this._pointers.length < 2) this._prevPinchDist = 0;
+  }
+
+  _onWheel(e) {
+    if (!this.enabled) return;
+    e.preventDefault();
+    this._scale *= e.deltaY > 0 ? 1.05 : 0.95;
+  }
+
+  _getPinchDist() {
+    if (this._pointers.length < 2) return 0;
+    const p1 = this._pointerPositions[this._pointers[0]];
+    const p2 = this._pointerPositions[this._pointers[1]];
+    if (!p1 || !p2) return 0;
+    return Math.hypot(p2.x - p1.x, p2.y - p1.y);
+  }
+
+  update() {
+    const offset = new THREE.Vector3();
+    offset.copy(this.camera.position).sub(this.target);
+    this._spherical.setFromVector3(offset);
+
+    if (this.enableDamping) {
+      this._spherical.theta += this._sphericalDelta.theta * this.dampingFactor;
+      this._spherical.phi += this._sphericalDelta.phi * this.dampingFactor;
+    } else {
+      this._spherical.theta += this._sphericalDelta.theta;
+      this._spherical.phi += this._sphericalDelta.phi;
+    }
+
+    this._spherical.phi = Math.max(0.0001, Math.min(this.maxPolarAngle, this._spherical.phi));
+    this._spherical.makeSafe();
+    this._spherical.radius *= this._scale;
+    this._spherical.radius = Math.max(this.minDistance, Math.min(this.maxDistance, this._spherical.radius));
+
+    offset.setFromSpherical(this._spherical);
+    this.camera.position.copy(this.target).add(offset);
+    this.camera.lookAt(this.target);
+
+    if (this.enableDamping) {
+      this._sphericalDelta.theta *= (1 - this.dampingFactor);
+      this._sphericalDelta.phi *= (1 - this.dampingFactor);
+    } else {
+      this._sphericalDelta.set(0, 0, 0);
+    }
+    this._scale = 1;
+  }
+}
+
+/* ==========================================================================
+   ENTORNO DE ILUMINACIÓN SIMPLE (reemplaza RoomEnvironment externo corrupto)
+   ========================================================================== */
+function createSimpleEnvironment(renderer) {
+  const envScene = new THREE.Scene();
+  envScene.background = new THREE.Color(0x8899aa);
+  const l1 = new THREE.DirectionalLight(0xffffff, 1.0);
+  l1.position.set(1, 1, 1);
+  envScene.add(l1);
+  const l2 = new THREE.DirectionalLight(0xffffff, 0.5);
+  l2.position.set(-1, 0.5, -1);
+  envScene.add(l2);
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const envMap = pmrem.fromScene(envScene, 0.04).texture;
+  pmrem.dispose();
+  return envMap;
+}
 
 let scene, camera, renderer, controls;
 let globeGlass, snowParticles, photoPlane, baseMesh, textMesh, textCanvas, textTexture, snowFloor, contactShadow;
@@ -84,7 +211,8 @@ export function initThree() {
   renderer.toneMappingExposure = 1.2;
   container.appendChild(renderer.domElement);
 
-  controls = new OrbitControls(camera, renderer.domElement);
+  // Ahora usamos la clase integrada, no el addon externo
+  controls = new SimpleOrbitControls(camera, renderer.domElement);
   controls.enableDamping = true; 
   controls.dampingFactor = 0.05;
   controls.enablePan = false; 
@@ -93,8 +221,8 @@ export function initThree() {
   controls.maxPolarAngle = Math.PI / 2 + 0.2; 
   controls.enabled = false; 
 
-  const pmremGenerator = new THREE.PMREMGenerator(renderer);
-  scene.environment = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
+  // Ahora usamos la función integrada, no RoomEnvironment externo
+  scene.environment = createSimpleEnvironment(renderer);
 
   scene.add(new THREE.AmbientLight(0xffffff, 0.8));
   const dirLight = new THREE.DirectionalLight(0xffffff, 1.5);
@@ -196,7 +324,7 @@ export function initThree() {
   photoPlane.renderOrder = 10;
   scene.add(photoPlane);
 
-  // 3.3 Sombra de contacto bajo la foto (nuevo)
+  // 3.3 Sombra de contacto bajo la foto
   const shadowTex = createContactShadowTexture();
   const shadowGeo = new THREE.PlaneGeometry(3.5, 3.5);
   const shadowMat = new THREE.MeshBasicMaterial({
