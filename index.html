@@ -11,13 +11,11 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Mountains+of+Christmas:wght@400;700&display=swap" rel="stylesheet">
 
-  <!-- IMPORT MAPS PARA THREE.JS (archivos locales del repositorio) -->
+  <!-- IMPORT MAP PARA THREE.JS (solo el archivo principal) -->
   <script type="importmap">
     {
       "imports": {
-        "three": "./three.module.js",
-        "three/addons/controls/OrbitControls.js": "./OrbitControls.js",
-        "three/addons/environments/RoomEnvironment.js": "./RoomEnvironment.js"
+        "three": "./three.module.js"
       }
     }
   </script>
@@ -30,16 +28,13 @@
   </header>
 
   <main class="stage">
-    <!-- Contenedor para el motor 3D -->
     <div id="canvas-container"></div>
   </main>
 
   <section class="panel">
-    <!-- Seleccionar Foto -->
     <label for="photoInput" class="btn btn-photo" aria-label="Seleccionar una foto personal para la esfera">Seleccionar foto personal</label>
     <input type="file" id="photoInput" accept="image/*" aria-hidden="true" />
 
-    <!-- Dedicatoria -->
     <input
       type="text"
       id="dedicationInput"
@@ -49,7 +44,6 @@
       aria-label="Escribe tu dedicatoria navideña"
     />
 
-    <!-- Selector de Cinta (Carrusel Deslizable) -->
     <div class="selector-label">Desliza para elegir Cinta:</div>
     <div class="carousel-container">
       <div class="carousel-track">
@@ -59,7 +53,6 @@
       </div>
     </div>
 
-    <!-- Selector de Soporte (Carrusel Deslizable) -->
     <div class="selector-label">Desliza para elegir Soporte:</div>
     <div class="carousel-container">
       <div class="carousel-track">
@@ -69,10 +62,8 @@
       </div>
     </div>
 
-    <!-- Botón de Armar Esfera -->
     <button type="button" class="btn btn-assemble" id="assembleBtn" style="background: linear-gradient(145deg, #fde047, #ca8a04); color: #422006; margin-top: 10px; box-shadow: 0 4px 15px rgba(234, 179, 8, 0.4);">Armar Esfera</button>
 
-    <!-- Botones de Acción -->
     <div class="action-grid">
       <button type="button" class="btn btn-shake" id="shakeBtn">Agitar nieve</button>
       <button type="button" class="btn btn-frost" id="frostBtn">Limpiar escarcha</button>
@@ -80,11 +71,9 @@
       <button type="button" class="btn btn-share" id="shareBtn">Compartir</button>
     </div>
 
-    <!-- Mensaje de Estado -->
     <p class="status" id="statusMsg" aria-live="polite"></p>
   </section>
 
-  <!-- Modal de confirmación de $1 por generación -->
   <div class="modal-backdrop" id="payModal" aria-hidden="true">
     <div class="modal-card">
       <h2>Generar clip de video</h2>
@@ -101,7 +90,7 @@
     Usa únicamente fotos propias o con permiso para compartir con tus familiares.
   </footer>
 
-  <!-- CONSOLA DE DIAGNÓSTICO (script normal, se ejecuta SIEMPRE, aunque el módulo falle) -->
+  <!-- CONSOLA DE DIAGNÓSTICO -->
   <script>
     (function() {
       var consola = document.createElement('div');
@@ -121,9 +110,8 @@
         consola.scrollTop = consola.scrollHeight;
       }
 
-      log('Diagnóstico iniciado (script independiente)', 'info');
+      log('Diagnóstico iniciado', 'info');
 
-      // Capturar errores globales, incluidos los de importación de módulos
       window.addEventListener('error', function(e) {
         var msg = e.message || (e.error && e.error.message) || 'Error desconocido';
         log('ERROR DETECTADO: ' + msg, 'error');
@@ -133,46 +121,26 @@
         log('RECHAZO sin manejar: ' + (e.reason && e.reason.message ? e.reason.message : e.reason), 'error');
       });
 
-      // Mostrar el importmap que está cargado
       var mapa = document.querySelector('script[type="importmap"]');
       if (mapa) {
-        log('Importmap encontrado en la página', 'info');
-        try {
-          var obj = JSON.parse(mapa.textContent);
-          var claves = Object.keys(obj.imports || {});
-          log('  Rutas definidas: ' + claves.join(' | '), 'info');
-        } catch (err) {
-          log('  El importmap tiene error de sintaxis JSON: ' + err.message, 'error');
-        }
+        log('Importmap encontrado', 'info');
       } else {
-        log('NO se encontró ningún importmap en la página', 'error');
+        log('NO se encontró importmap', 'error');
       }
 
-      // Verificar uno por uno si los tres archivos locales existen en el servidor
-      var archivos = ['./three.module.js', './OrbitControls.js', './RoomEnvironment.js'];
-      function verificar(i) {
-        if (i >= archivos.length) {
-          log('Verificación de archivos terminada', 'info');
-          return;
+      var url = './three.module.js';
+      fetch(url, { method: 'HEAD' }).then(function(r) {
+        if (r.ok) {
+          log('EXISTE: ' + url + ' (tamaño: ' + (r.headers.get('content-length') || 'desconocido') + ' bytes)', 'info');
+        } else {
+          log('NO EXISTE: ' + url + ' (estado HTTP ' + r.status + ')', 'error');
         }
-        var url = archivos[i];
-        fetch(url, { method: 'HEAD' }).then(function(r) {
-          if (r.ok) {
-            log('EXISTE: ' + url + ' (tamaño: ' + (r.headers.get('content-length') || 'desconocido') + ' bytes)', 'info');
-          } else {
-            log('NO EXISTE: ' + url + ' (estado HTTP ' + r.status + ')', 'error');
-          }
-          verificar(i + 1);
-        }).catch(function(err) {
-          log('FALLO al consultar ' + url + ': ' + err.message, 'error');
-          verificar(i + 1);
-        });
-      }
-      verificar(0);
+      }).catch(function(err) {
+        log('FALLO al consultar ' + url + ': ' + err.message, 'error');
+      });
     })();
   </script>
 
-  <!-- Cargamos el archivo principal que orquestará todo -->
   <script type="module" src="js/main.js"></script>
 
 </body>
