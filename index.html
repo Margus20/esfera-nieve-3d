@@ -80,7 +80,7 @@
 
   <footer class="footer-note">Usa únicamente fotos propias o con permiso para compartir con tus familiares.</footer>
 
-  <!-- CONSOLA: inspección de bytes reales (BOM y MIME) -->
+  <!-- CONSOLA: Parsea cada archivo como módulo Blob para revelar errores de sintaxis con línea exacta -->
   <script>
     (function() {
       var consola = document.createElement('div');
@@ -100,49 +100,80 @@
         consola.scrollTop = consola.scrollHeight;
       }
 
-      log('=== INSPECCION DE BYTES (BOM / MIME) ===', 'warning');
+      log('=== PARSER DE MÓDULOS CON BLOB ===', 'warning');
 
-      function inspeccionar(url) {
+      // Capturar errores de sintaxis con línea exacta
+      window.addEventListener('error', function(e) {
+        var msg = e.message || 'desconocido';
+        var loc = (e.filename || '?') + ':' + (e.lineno || '?') + ':' + (e.colno || '?');
+        log('ERROR SINTAXIS: ' + msg, 'error');
+        log('  en: ' + loc, 'warning');
+      });
+
+      // Función que lee un archivo y lo parsea como módulo Blob
+      function probarModulo(url) {
         return fetch(url).then(function(r) {
-          var ct = r.headers.get('content-type') || 'sin content-type';
-          return r.arrayBuffer().then(function(buf) {
-            var b = new Uint8Array(buf);
-            var hex = [];
-            for (var i = 0; i < Math.min(6, b.length); i++) hex.push(b[i].toString(16).padStart(2, '0').toUpperCase());
-            var tieneBom = b.length >= 3 && b[0] === 0xEF && b[1] === 0xBB && b[2] === 0xBF;
-            var mimeOk = /javascript|ecmascript/.test(ct);
-            log('--- ' + url + ' ---', 'warning');
-            log('  status ' + r.status + ' | MIME: ' + ct, mimeOk ? 'success' : 'error');
-            log('  primeros bytes: ' + hex.join(' '), 'info');
-            if (tieneBom) {
-              log('  ✗ TIENE BOM (EF BB BF) -> Chrome lo rechaza como modulo', 'error');
-            } else {
-              log('  ✓ sin BOM', 'success');
-            }
-            if (!mimeOk) {
-              log('  ✗ MIME no es javascript -> Chrome lo rechaza como modulo', 'error');
-            }
+          if (!r.ok) {
+            log('✗ ' + url + ' NO EXISTE (HTTP ' + r.status + ')', 'error');
+            return;
+          }
+          return r.text().then(function(codigo) {
+            log('--- Probando: ' + url + ' (' + codigo.length + ' chars) ---', 'warning');
+            
+            // Crear un Blob con el código y parsearlo como módulo
+            var blob = new Blob([codigo], { type: 'text/javascript' });
+            var blobUrl = URL.createObjectURL(blob);
+            
+            return new Promise(function(resolve) {
+              var script = document.createElement('script');
+              script.type = 'module';
+              script.src = blobUrl;
+              
+              script.onload = function() {
+                log('✓ ' + url + ' parseado SIN errores', 'success');
+                URL.revokeObjectURL(blobUrl);
+                resolve();
+              };
+              
+              script.onerror = function() {
+                log('✗ ' + url + ' tiene error de sintaxis (ver arriba)', 'error');
+                URL.revokeObjectURL(blobUrl);
+                resolve();
+              };
+              
+              document.body.appendChild(script);
+              
+              // Timeout por si el error no se captura
+              setTimeout(function() {
+                resolve();
+              }, 2000);
+            });
           });
         }).catch(function(err) {
-          log('  ✗ FALLO leyendo ' + url + ': ' + err.message, 'error');
+          log('✗ FALLO leyendo ' + url + ': ' + err.message, 'error');
         });
       }
 
-      // three.module.js es el control (debe estar limpio y funciona)
-      // los demas son los sospechosos
-      (async function() {
-        await inspeccionar('./three.module.js');
-        await inspeccionar('./GLTFLoader.js');
-        await inspeccionar('./js/controls.js');
-        await inspeccionar('./js/textures.js');
-        await inspeccionar('./js/model-loader.js');
-        await inspeccionar('./js/state.js');
-        await inspeccionar('./js/dom.js');
-        await inspeccionar('./js/payment.js');
-        await inspeccionar('./js/three-scene.js');
-        await inspeccionar('./js/main.js');
-        log('=== INSPECCION COMPLETADA ===', 'warning');
-      })();
+      // Probar cada archivo en orden
+      async function diagnosticar() {
+        log('Parseando módulos uno por uno...', 'warning');
+        
+        await probarModulo('./three.module.js');
+        await probarModulo('./GLTFLoader.js');
+        await probarModulo('./js/controls.js');
+        await probarModulo('./js/textures.js');
+        await probarModulo('./js/model-loader.js');
+        await probarModulo('./js/state.js');
+        await probarModulo('./js/dom.js');
+        await probarModulo('./js/payment.js');
+        await probarModulo('./js/three-scene.js');
+        await probarModulo('./js/main.js');
+        
+        log('=== DIAGNÓSTICO COMPLETADO ===', 'warning');
+        log('Si algún archivo falló, el error de sintaxis con línea exacta aparece arriba', 'warning');
+      }
+
+      diagnosticar();
     })();
   </script>
 
