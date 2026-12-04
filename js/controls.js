@@ -1,3 +1,5 @@
+import * as THREE from 'three';
+
 export class SimpleOrbitControls {
   constructor(camera, domElement) {
     this.camera = camera;
