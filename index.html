@@ -13,8 +13,8 @@
   <script type="importmap">
     {
       "imports": {
-        "three": "./three.module.js?v=2",
-        "GLTFLoader": "./GLTFLoader.js?v=2"
+        "three": "./three.module.js?v=6",
+        "GLTFLoader": "./GLTFLoader.js?v=6"
       }
     }
   </script>
@@ -27,7 +27,7 @@
   </header>
 
   <main class="stage">
-    <div id="canvas-container"></div>
+    <div id="canvas-container" style="min-height: 400px;"></div>
   </main>
 
   <section class="panel">
@@ -81,10 +81,11 @@
   <footer class="footer-note">Usa únicamente fotos propias o con permiso para compartir con tus familiares.</footer>
 
   <script>
+    // Consola visual que captura TODOS los logs, incluidos los de módulos
     (function() {
       var consola = document.createElement('div');
       consola.id = 'consola-diagnostico';
-      consola.style.cssText = 'position:fixed;top:10px;left:10px;right:10px;background:rgba(0,0,0,0.95);color:#00ff00;font-family:monospace;font-size:11px;padding:10px;border-radius:8px;z-index:9999;max-height:200px;overflow-y:auto;border:2px solid #00ff00;';
+      consola.style.cssText = 'position:fixed;top:10px;left:10px;right:10px;background:rgba(0,0,0,0.95);color:#00ff00;font-family:monospace;font-size:10px;padding:8px;border-radius:8px;z-index:9999;max-height:250px;overflow-y:auto;border:2px solid #00ff00;';
       document.body.appendChild(consola);
 
       function log(mensaje, tipo) {
@@ -92,25 +93,52 @@
         var color = tipo === 'error' ? '#ff5555' : tipo === 'warning' ? '#ffaa00' : '#00ff00';
         var linea = document.createElement('div');
         linea.style.color = color;
-        linea.style.marginBottom = '4px';
+        linea.style.marginBottom = '3px';
+        linea.style.wordBreak = 'break-all';
         linea.textContent = '[' + tipo.toUpperCase() + '] ' + mensaje;
         consola.appendChild(linea);
         consola.scrollTop = consola.scrollHeight;
       }
 
-      log('Cache-busting activado (?v=2)', 'warning');
+      // Exponer log globalmente para que los módulos lo usen
+      window.diagLog = log;
+
+      log('=== INICIO ===', 'warning');
+
+      // Interceptar console.log y console.error de TODOS los contextos
+      var origLog = console.log;
+      var origError = console.error;
+      var origWarn = console.warn;
+
+      console.log = function() {
+        var msg = Array.prototype.slice.call(arguments).join(' ');
+        log(msg, 'info');
+        origLog.apply(console, arguments);
+      };
+      console.error = function() {
+        var msg = Array.prototype.slice.call(arguments).join(' ');
+        log(msg, 'error');
+        origError.apply(console, arguments);
+      };
+      console.warn = function() {
+        var msg = Array.prototype.slice.call(arguments).join(' ');
+        log(msg, 'warning');
+        origWarn.apply(console, arguments);
+      };
 
       window.addEventListener('error', function(e) {
-        log('ERROR: ' + e.message, 'error');
+        log('ERROR: ' + e.message + ' @ ' + (e.filename || '?') + ':' + (e.lineno || '?'), 'error');
       });
 
-      window.addEventListener('load', function() {
-        log('Página cargada', 'success');
+      window.addEventListener('unhandledrejection', function(e) {
+        log('PROMESA: ' + (e.reason && e.reason.message ? e.reason.message : String(e.reason)), 'error');
       });
+
+      log('Consola lista, esperando módulos...', 'info');
     })();
   </script>
 
-  <script type="module" src="js/main.js?v=2"></script>
+  <script type="module" src="js/main.js?v=6"></script>
 
 </body>
 </html>
