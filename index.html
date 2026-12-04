@@ -80,7 +80,7 @@
 
   <footer class="footer-note">Usa únicamente fotos propias o con permiso para compartir con tus familiares.</footer>
 
-  <!-- CONSOLA DE DIAGNÓSTICO CORREGIDA: imports limpios, sin query strings -->
+  <!-- CONSOLA DE DIAGNÓSTICO: destapa el error REAL que Chrome esconde -->
   <script>
     (function() {
       var consola = document.createElement('div');
@@ -102,108 +102,45 @@
 
       log('=== DIAGNÓSTICO REAL INICIADO ===', 'warning');
 
+      // Guardamos el ÚLTIMO error real que Chrome reporte (con archivo y línea)
+      window.__lastErr = null;
       window.addEventListener('error', function(e) {
-        log('ERROR GLOBAL: ' + (e.message || 'desconocido'), 'error');
-        if (e.filename) log('  Archivo: ' + e.filename + ':' + e.lineno, 'warning');
+        var msg = (e.message || 'desconocido');
+        var loc = (e.filename ? e.filename.split('/').pop() : '?') + ':' + (e.lineno || '?');
+        window.__lastErr = msg + '  @  ' + loc;
+        log('ERROR REAL: ' + window.__lastErr, 'error');
       });
-
       window.addEventListener('unhandledrejection', function(e) {
-        log('PROMESA RECHAZADA: ' + (e.reason && e.reason.message ? e.reason.message : String(e.reason)), 'error');
+        var msg = e.reason && e.reason.message ? e.reason.message : String(e.reason);
+        window.__lastErr = 'promesa: ' + msg;
+        log('PROMESA RECHAZADA: ' + msg, 'error');
       });
 
-      var origError = console.error;
-      console.error = function() {
-        var args = Array.prototype.slice.call(arguments);
-        var msg = args.map(function(a) { return typeof a === 'object' ? JSON.stringify(a) : String(a); }).join(' ');
-        log('console.error: ' + msg, 'error');
-        origError.apply(console, arguments);
-      };
-
-      // Lectura con cache-busting SOLO en fetch, no en imports
-      function leerArchivo(url, esperado) {
-        return fetch(url + '?nocache=' + Date.now()).then(function(r) {
-          if (!r.ok) {
-            log('✗ ' + url + ' NO EXISTE (HTTP ' + r.status + ')', 'error');
-            return null;
-          }
-          return r.text();
-        }).then(function(texto) {
-          if (!texto) return;
-          var tam = texto.length;
-          var ok = tam >= esperado;
-          log((ok ? '✓' : '✗') + ' ' + url + ': ' + tam + ' chars (esperado ' + esperado + '+)', ok ? 'success' : 'error');
-          var inicio = texto.trim().substring(0, 50).replace(/\n/g, ' ');
-          var final = texto.trim().substring(texto.length - 50).replace(/\n/g, ' ');
-          log('  INICIO: ' + inicio, 'warning');
-          log('  FINAL: ...' + final, 'warning');
-          return texto;
-        }).catch(function(err) {
-          log('✗ FALLO leyendo ' + url + ': ' + err.message, 'error');
-          return null;
+      // Función que prueba un módulo con IMPORT ESTÁTICO (así Chrome revela el error real)
+      function probarModulo(nombre, codigoImport, flag) {
+        return new Promise(function(resolve) {
+          window.__lastErr = null;
+          window[flag] = false;
+          var s = document.createElement('script');
+          s.type = 'module';
+          s.textContent = codigoImport + " window['" + flag + "'] = true;";
+          document.body.appendChild(s);
+          setTimeout(function() {
+            if (window[flag]) {
+              log('✓ ' + nombre + ' se importó y ejecutó SIN errores', 'success');
+            } else {
+              log('✗ ' + nombre + ' FALLÓ. Causa real: ' + (window.__lastErr || 'sin mensaje (posible error de red o MIME)'), 'error');
+            }
+            resolve();
+          }, 3000);
         });
       }
 
       async function diagnosticar() {
-        log('--- Fase 1: Leyendo contenido real ---', 'warning');
-        
-        var three = await leerArchivo('./three.module.js', 1000000);
-        var gltf = await leerArchivo('./GLTFLoader.js', 100000);
-        var scene = await leerArchivo('./js/three-scene.js', 7000);
-        var main = await leerArchivo('./js/main.js', 5000);
-        var controls = await leerArchivo('./js/controls.js', 3000);
-        var textures = await leerArchivo('./js/textures.js', 1200);
-        var loader = await leerArchivo('./js/model-loader.js', 900);
-
-        log('--- Fase 2: Importando módulos SIN query strings ---', 'warning');
-
-        // Import de three: ruta limpia
-        if (three) {
-          try {
-            var THREE = await import('./three.module.js');
-            log('✓ three.module.js importado. Revisión: ' + THREE.REVISION, 'success');
-          } catch (e) {
-            log('✗ Error importando three: ' + e.message, 'error');
-          }
-        }
-
-        // Import de GLTFLoader: usar el nombre del importmap, NO la ruta con query
-        if (gltf) {
-          try {
-            var mod = await import('GLTFLoader');
-            if (mod && mod.GLTFLoader) {
-              log('✓ GLTFLoader importado correctamente vía importmap', 'success');
-            } else {
-              log('✗ GLTFLoader no exporta GLTFLoader', 'error');
-            }
-          } catch (e) {
-            log('✗ Error importando GLTFLoader: ' + e.message, 'error');
-          }
-        }
-
-        // Import de three-scene: ruta limpia
-        if (scene) {
-          try {
-            var mod = await import('./js/three-scene.js');
-            if (mod && mod.initThree) {
-              log('✓ three-scene.js importado, tiene initThree', 'success');
-            } else {
-              log('✗ three-scene.js no tiene initThree', 'error');
-            }
-          } catch (e) {
-            log('✗ Error importando three-scene: ' + e.message, 'error');
-          }
-        }
-
-        // Import de main: ruta limpia (este es el que realmente carga la esfera)
-        if (main) {
-          try {
-            await import('./js/main.js');
-            log('✓ main.js importado sin errores de parseo', 'success');
-          } catch (e) {
-            log('✗ Error importando main.js: ' + e.message, 'error');
-          }
-        }
-
+        log('--- Probando cadena de módulos con imports estáticos ---', 'warning');
+        await probarModulo('GLTFLoader', "import 'GLTFLoader';", '__ok_gltf');
+        await probarModulo('three-scene', "import './js/three-scene.js';", '__ok_scene');
+        await probarModulo('main', "import './js/main.js';", '__ok_main');
         log('=== DIAGNÓSTICO COMPLETADO ===', 'warning');
       }
 
