@@ -1,4 +1,6 @@
-import * as THREE from 'three';
+import * as THREE from '../three.module.js';
+
+console.log('[controls] Archivo cargado');
 
 export class SimpleOrbitControls {
   constructor(camera, domElement) {
