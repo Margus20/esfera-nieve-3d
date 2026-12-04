@@ -11,11 +11,12 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Mountains+of+Christmas:wght@400;700&display=swap" rel="stylesheet">
 
-  <!-- IMPORT MAP PARA THREE.JS (solo el archivo principal) -->
+  <!-- IMPORT MAP PARA THREE.JS Y EL CARGADOR DE MODELOS 3D -->
   <script type="importmap">
     {
       "imports": {
-        "three": "./three.module.js"
+        "three": "./three.module.js",
+        "GLTFLoader": "./GLTFLoader.js"
       }
     }
   </script>
@@ -124,20 +125,38 @@
       var mapa = document.querySelector('script[type="importmap"]');
       if (mapa) {
         log('Importmap encontrado', 'info');
+        try {
+          var obj = JSON.parse(mapa.textContent);
+          var claves = Object.keys(obj.imports || {});
+          log('  Rutas definidas: ' + claves.join(' | '), 'info');
+        } catch (err) {
+          log('  El importmap tiene error de sintaxis JSON: ' + err.message, 'error');
+        }
       } else {
         log('NO se encontró importmap', 'error');
       }
 
-      var url = './three.module.js';
-      fetch(url, { method: 'HEAD' }).then(function(r) {
-        if (r.ok) {
-          log('EXISTE: ' + url + ' (tamaño: ' + (r.headers.get('content-length') || 'desconocido') + ' bytes)', 'info');
-        } else {
-          log('NO EXISTE: ' + url + ' (estado HTTP ' + r.status + ')', 'error');
+      // Verificar los tres archivos necesarios para el modelo 3D
+      var archivos = ['./three.module.js', './GLTFLoader.js', './white_mesh.glb'];
+      function verificar(i) {
+        if (i >= archivos.length) {
+          log('Verificación de archivos terminada', 'info');
+          return;
         }
-      }).catch(function(err) {
-        log('FALLO al consultar ' + url + ': ' + err.message, 'error');
-      });
+        var url = archivos[i];
+        fetch(url, { method: 'HEAD' }).then(function(r) {
+          if (r.ok) {
+            log('EXISTE: ' + url + ' (tamaño: ' + (r.headers.get('content-length') || 'desconocido') + ' bytes)', 'info');
+          } else {
+            log('NO EXISTE: ' + url + ' (estado HTTP ' + r.status + ')', 'error');
+          }
+          verificar(i + 1);
+        }).catch(function(err) {
+          log('FALLO al consultar ' + url + ': ' + err.message, 'error');
+          verificar(i + 1);
+        });
+      }
+      verificar(0);
     })();
   </script>
 
