@@ -1,4 +1,4 @@
-import * as THREE from '../three.module.js';
+import * as THREE from 'three';
 import { SimpleOrbitControls } from './controls.js';
 import { createWoodTexture, createMarbleTexture, createContactShadowTexture } from './textures.js';
 import { cargarModelo3D } from './model-loader.js';
