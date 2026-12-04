@@ -13,8 +13,8 @@
   <script type="importmap">
     {
       "imports": {
-        "three": "./three.module.js?v=6",
-        "GLTFLoader": "./GLTFLoader.js?v=6"
+        "three": "./three.module.js?v=7",
+        "GLTFLoader": "./GLTFLoader.js?v=7"
       }
     }
   </script>
@@ -81,7 +81,6 @@
   <footer class="footer-note">Usa únicamente fotos propias o con permiso para compartir con tus familiares.</footer>
 
   <script>
-    // Consola visual que captura TODOS los logs, incluidos los de módulos
     (function() {
       var consola = document.createElement('div');
       consola.id = 'consola-diagnostico';
@@ -100,12 +99,8 @@
         consola.scrollTop = consola.scrollHeight;
       }
 
-      // Exponer log globalmente para que los módulos lo usen
-      window.diagLog = log;
-
       log('=== INICIO ===', 'warning');
 
-      // Interceptar console.log y console.error de TODOS los contextos
       var origLog = console.log;
       var origError = console.error;
       var origWarn = console.warn;
@@ -138,7 +133,7 @@
     })();
   </script>
 
-  <script type="module" src="js/main.js?v=6"></script>
+  <script type="module" src="js/main.js?v=7"></script>
 
 </body>
 </html>
