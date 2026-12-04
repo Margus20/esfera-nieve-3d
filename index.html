@@ -80,7 +80,7 @@
 
   <footer class="footer-note">Usa únicamente fotos propias o con permiso para compartir con tus familiares.</footer>
 
-  <!-- CONSOLA DE DIAGNÓSTICO: destapa el error REAL que Chrome esconde -->
+  <!-- CONSOLA: inspección de bytes reales (BOM y MIME) -->
   <script>
     (function() {
       var consola = document.createElement('div');
@@ -100,51 +100,49 @@
         consola.scrollTop = consola.scrollHeight;
       }
 
-      log('=== DIAGNÓSTICO REAL INICIADO ===', 'warning');
+      log('=== INSPECCION DE BYTES (BOM / MIME) ===', 'warning');
 
-      // Guardamos el ÚLTIMO error real que Chrome reporte (con archivo y línea)
-      window.__lastErr = null;
-      window.addEventListener('error', function(e) {
-        var msg = (e.message || 'desconocido');
-        var loc = (e.filename ? e.filename.split('/').pop() : '?') + ':' + (e.lineno || '?');
-        window.__lastErr = msg + '  @  ' + loc;
-        log('ERROR REAL: ' + window.__lastErr, 'error');
-      });
-      window.addEventListener('unhandledrejection', function(e) {
-        var msg = e.reason && e.reason.message ? e.reason.message : String(e.reason);
-        window.__lastErr = 'promesa: ' + msg;
-        log('PROMESA RECHAZADA: ' + msg, 'error');
-      });
-
-      // Función que prueba un módulo con IMPORT ESTÁTICO (así Chrome revela el error real)
-      function probarModulo(nombre, codigoImport, flag) {
-        return new Promise(function(resolve) {
-          window.__lastErr = null;
-          window[flag] = false;
-          var s = document.createElement('script');
-          s.type = 'module';
-          s.textContent = codigoImport + " window['" + flag + "'] = true;";
-          document.body.appendChild(s);
-          setTimeout(function() {
-            if (window[flag]) {
-              log('✓ ' + nombre + ' se importó y ejecutó SIN errores', 'success');
+      function inspeccionar(url) {
+        return fetch(url).then(function(r) {
+          var ct = r.headers.get('content-type') || 'sin content-type';
+          return r.arrayBuffer().then(function(buf) {
+            var b = new Uint8Array(buf);
+            var hex = [];
+            for (var i = 0; i < Math.min(6, b.length); i++) hex.push(b[i].toString(16).padStart(2, '0').toUpperCase());
+            var tieneBom = b.length >= 3 && b[0] === 0xEF && b[1] === 0xBB && b[2] === 0xBF;
+            var mimeOk = /javascript|ecmascript/.test(ct);
+            log('--- ' + url + ' ---', 'warning');
+            log('  status ' + r.status + ' | MIME: ' + ct, mimeOk ? 'success' : 'error');
+            log('  primeros bytes: ' + hex.join(' '), 'info');
+            if (tieneBom) {
+              log('  ✗ TIENE BOM (EF BB BF) -> Chrome lo rechaza como modulo', 'error');
             } else {
-              log('✗ ' + nombre + ' FALLÓ. Causa real: ' + (window.__lastErr || 'sin mensaje (posible error de red o MIME)'), 'error');
+              log('  ✓ sin BOM', 'success');
             }
-            resolve();
-          }, 3000);
+            if (!mimeOk) {
+              log('  ✗ MIME no es javascript -> Chrome lo rechaza como modulo', 'error');
+            }
+          });
+        }).catch(function(err) {
+          log('  ✗ FALLO leyendo ' + url + ': ' + err.message, 'error');
         });
       }
 
-      async function diagnosticar() {
-        log('--- Probando cadena de módulos con imports estáticos ---', 'warning');
-        await probarModulo('GLTFLoader', "import 'GLTFLoader';", '__ok_gltf');
-        await probarModulo('three-scene', "import './js/three-scene.js';", '__ok_scene');
-        await probarModulo('main', "import './js/main.js';", '__ok_main');
-        log('=== DIAGNÓSTICO COMPLETADO ===', 'warning');
-      }
-
-      diagnosticar();
+      // three.module.js es el control (debe estar limpio y funciona)
+      // los demas son los sospechosos
+      (async function() {
+        await inspeccionar('./three.module.js');
+        await inspeccionar('./GLTFLoader.js');
+        await inspeccionar('./js/controls.js');
+        await inspeccionar('./js/textures.js');
+        await inspeccionar('./js/model-loader.js');
+        await inspeccionar('./js/state.js');
+        await inspeccionar('./js/dom.js');
+        await inspeccionar('./js/payment.js');
+        await inspeccionar('./js/three-scene.js');
+        await inspeccionar('./js/main.js');
+        log('=== INSPECCION COMPLETADA ===', 'warning');
+      })();
     })();
   </script>
 
