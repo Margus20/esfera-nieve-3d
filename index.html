@@ -13,8 +13,8 @@
   <script type="importmap">
     {
       "imports": {
-        "three": "./three.module.js",
-        "GLTFLoader": "./GLTFLoader.js"
+        "three": "./three.module.js?v=2",
+        "GLTFLoader": "./GLTFLoader.js?v=2"
       }
     }
   </script>
@@ -80,104 +80,37 @@
 
   <footer class="footer-note">Usa únicamente fotos propias o con permiso para compartir con tus familiares.</footer>
 
-  <!-- CONSOLA: Parsea cada archivo como módulo Blob para revelar errores de sintaxis con línea exacta -->
   <script>
     (function() {
       var consola = document.createElement('div');
       consola.id = 'consola-diagnostico';
-      consola.style.cssText = 'position:fixed;top:10px;left:10px;right:10px;background:rgba(0,0,0,0.95);color:#00ff00;font-family:monospace;font-size:10px;padding:8px;border-radius:8px;z-index:9999;max-height:350px;overflow-y:auto;border:2px solid #00ff00;';
+      consola.style.cssText = 'position:fixed;top:10px;left:10px;right:10px;background:rgba(0,0,0,0.95);color:#00ff00;font-family:monospace;font-size:11px;padding:10px;border-radius:8px;z-index:9999;max-height:200px;overflow-y:auto;border:2px solid #00ff00;';
       document.body.appendChild(consola);
 
       function log(mensaje, tipo) {
         tipo = tipo || 'info';
-        var color = tipo === 'error' ? '#ff5555' : tipo === 'warning' ? '#ffaa00' : tipo === 'success' ? '#00ff00' : '#00ff00';
+        var color = tipo === 'error' ? '#ff5555' : tipo === 'warning' ? '#ffaa00' : '#00ff00';
         var linea = document.createElement('div');
         linea.style.color = color;
-        linea.style.marginBottom = '3px';
-        linea.style.wordBreak = 'break-all';
+        linea.style.marginBottom = '4px';
         linea.textContent = '[' + tipo.toUpperCase() + '] ' + mensaje;
         consola.appendChild(linea);
         consola.scrollTop = consola.scrollHeight;
       }
 
-      log('=== PARSER DE MÓDULOS CON BLOB ===', 'warning');
+      log('Cache-busting activado (?v=2)', 'warning');
 
-      // Capturar errores de sintaxis con línea exacta
       window.addEventListener('error', function(e) {
-        var msg = e.message || 'desconocido';
-        var loc = (e.filename || '?') + ':' + (e.lineno || '?') + ':' + (e.colno || '?');
-        log('ERROR SINTAXIS: ' + msg, 'error');
-        log('  en: ' + loc, 'warning');
+        log('ERROR: ' + e.message, 'error');
       });
 
-      // Función que lee un archivo y lo parsea como módulo Blob
-      function probarModulo(url) {
-        return fetch(url).then(function(r) {
-          if (!r.ok) {
-            log('✗ ' + url + ' NO EXISTE (HTTP ' + r.status + ')', 'error');
-            return;
-          }
-          return r.text().then(function(codigo) {
-            log('--- Probando: ' + url + ' (' + codigo.length + ' chars) ---', 'warning');
-            
-            // Crear un Blob con el código y parsearlo como módulo
-            var blob = new Blob([codigo], { type: 'text/javascript' });
-            var blobUrl = URL.createObjectURL(blob);
-            
-            return new Promise(function(resolve) {
-              var script = document.createElement('script');
-              script.type = 'module';
-              script.src = blobUrl;
-              
-              script.onload = function() {
-                log('✓ ' + url + ' parseado SIN errores', 'success');
-                URL.revokeObjectURL(blobUrl);
-                resolve();
-              };
-              
-              script.onerror = function() {
-                log('✗ ' + url + ' tiene error de sintaxis (ver arriba)', 'error');
-                URL.revokeObjectURL(blobUrl);
-                resolve();
-              };
-              
-              document.body.appendChild(script);
-              
-              // Timeout por si el error no se captura
-              setTimeout(function() {
-                resolve();
-              }, 2000);
-            });
-          });
-        }).catch(function(err) {
-          log('✗ FALLO leyendo ' + url + ': ' + err.message, 'error');
-        });
-      }
-
-      // Probar cada archivo en orden
-      async function diagnosticar() {
-        log('Parseando módulos uno por uno...', 'warning');
-        
-        await probarModulo('./three.module.js');
-        await probarModulo('./GLTFLoader.js');
-        await probarModulo('./js/controls.js');
-        await probarModulo('./js/textures.js');
-        await probarModulo('./js/model-loader.js');
-        await probarModulo('./js/state.js');
-        await probarModulo('./js/dom.js');
-        await probarModulo('./js/payment.js');
-        await probarModulo('./js/three-scene.js');
-        await probarModulo('./js/main.js');
-        
-        log('=== DIAGNÓSTICO COMPLETADO ===', 'warning');
-        log('Si algún archivo falló, el error de sintaxis con línea exacta aparece arriba', 'warning');
-      }
-
-      diagnosticar();
+      window.addEventListener('load', function() {
+        log('Página cargada', 'success');
+      });
     })();
   </script>
 
-  <script type="module" src="js/main.js"></script>
+  <script type="module" src="js/main.js?v=2"></script>
 
 </body>
 </html>
