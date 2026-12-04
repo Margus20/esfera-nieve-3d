@@ -2,20 +2,20 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8" />
-<title>Diagnóstico js</title>
+<title>Test funcional real</title>
 <style>
   body { background:#111; color:#0f0; font-family:monospace; padding:15px; }
-  #log div { margin-bottom:6px; word-break:break-all; }
+  #log div { margin-bottom:8px; word-break:break-all; }
   .ok { color:#00ff00; }
   .err { color:#ff5555; }
   .warn { color:#ffaa00; }
-  .tail { color:#88ccff; }
+  .info { color:#88ccff; }
 </style>
 </head>
 <body>
-<h1>Diagnóstico de archivos js/</h1>
+<h1>Test funcional de módulos</h1>
 <div id="log"></div>
-<script>
+<script type="module">
 const logDiv = document.getElementById('log');
 function log(msg, cls) {
   const d = document.createElement('div');
@@ -23,33 +23,143 @@ function log(msg, cls) {
   d.textContent = msg;
   logDiv.appendChild(d);
 }
-const archivos = [
-  ['./js/controls.js', 3000],
-  ['./js/textures.js', 1200],
-  ['./js/model-loader.js', 900],
-  ['./js/three-scene.js', 7000],
-  ['./js/main.js', 5000],
-  ['./js/state.js', 1000],
-  ['./js/dom.js', 1000],
-  ['./js/payment.js', 2000]
-];
-async function check(url, esperado) {
-  log('--- ' + url + ' ---', 'warn');
-  try {
-    const r = await fetch(url);
-    if (!r.ok) { log('NO EXISTE (HTTP ' + r.status + ')', 'err'); return; }
-    const t = await r.text();
-    const bueno = t.length >= esperado;
-    log('Tamaño: ' + t.length + ' caracteres (esperado ' + esperado + '+) ' + (bueno ? 'OK' : 'TRUNCADO'), bueno ? 'ok' : 'err');
-    const cola = t.trim().slice(-70).replace(/\n/g, ' ⏎ ');
-    log('Final: ...' + cola, 'tail');
-  } catch (e) { log('ERROR: ' + e.message, 'err'); }
+
+log('=== TEST 1: three.module.js ===', 'warn');
+try {
+  const THREE = await import('./three.module.js');
+  if (THREE.REVISION) {
+    log('✓ three.module.js cargado. Revisión: ' + THREE.REVISION, 'ok');
+    log('  Tiene Scene: ' + (typeof THREE.Scene), 'info');
+    log('  Tiene WebGLRenderer: ' + (typeof THREE.WebGLRenderer), 'info');
+  } else {
+    log('✗ three.module.js no tiene REVISION', 'err');
+  }
+} catch (e) {
+  log('✗ Error cargando three.module.js: ' + e.message, 'err');
 }
-(async function() {
-  log('Iniciando diagnóstico...', 'ok');
-  for (const par of archivos) await check(par[0], par[1]);
-  log('Diagnóstico terminado', 'ok');
-})();
+
+log('=== TEST 2: GLTFLoader.js ===', 'warn');
+try {
+  const mod = await import('./GLTFLoader.js');
+  if (mod.GLTFLoader) {
+    log('✓ GLTFLoader.js cargado y exporta GLTFLoader', 'ok');
+    const loader = new mod.GLTFLoader();
+    log('  Se puede instanciar GLTFLoader', 'info');
+  } else {
+    log('✗ GLTFLoader.js no exporta GLTFLoader', 'err');
+  }
+} catch (e) {
+  log('✗ Error cargando GLTFLoader.js: ' + e.message, 'err');
+}
+
+log('=== TEST 3: js/controls.js ===', 'warn');
+try {
+  const mod = await import('./js/controls.js');
+  if (mod.SimpleOrbitControls) {
+    log('✓ controls.js cargado y exporta SimpleOrbitControls', 'ok');
+  } else {
+    log('✗ controls.js no exporta SimpleOrbitControls', 'err');
+  }
+} catch (e) {
+  log('✗ Error cargando controls.js: ' + e.message, 'err');
+}
+
+log('=== TEST 4: js/textures.js ===', 'warn');
+try {
+  const mod = await import('./js/textures.js');
+  if (mod.createWoodTexture && mod.createMarbleTexture) {
+    log('✓ textures.js cargado y exporta las funciones', 'ok');
+  } else {
+    log('✗ textures.js no exporta las funciones esperadas', 'err');
+  }
+} catch (e) {
+  log('✗ Error cargando textures.js: ' + e.message, 'err');
+}
+
+log('=== TEST 5: js/model-loader.js ===', 'warn');
+try {
+  const mod = await import('./js/model-loader.js');
+  if (mod.cargarModelo3D) {
+    log('✓ model-loader.js cargado y exporta cargarModelo3D', 'ok');
+  } else {
+    log('✗ model-loader.js no exporta cargarModelo3D', 'err');
+  }
+} catch (e) {
+  log('✗ Error cargando model-loader.js: ' + e.message, 'err');
+}
+
+log('=== TEST 6: js/three-scene.js ===', 'warn');
+try {
+  const mod = await import('./js/three-scene.js');
+  if (mod.initThree) {
+    log('✓ three-scene.js cargado y exporta initThree', 'ok');
+    log('  Tiene updatePhoto: ' + (typeof mod.updatePhoto), 'info');
+    log('  Tiene updateBaseText: ' + (typeof mod.updateBaseText), 'info');
+  } else {
+    log('✗ three-scene.js no exporta initThree', 'err');
+  }
+} catch (e) {
+  log('✗ Error cargando three-scene.js: ' + e.message, 'err');
+}
+
+log('=== TEST 7: js/main.js ===', 'warn');
+try {
+  const mod = await import('./js/main.js');
+  log('✓ main.js cargado sin errores', 'ok');
+} catch (e) {
+  log('✗ Error cargando main.js: ' + e.message, 'err');
+}
+
+log('=== TEST 8: js/state.js ===', 'warn');
+try {
+  const mod = await import('./js/state.js');
+  if (mod.state && mod.THEMES) {
+    log('✓ state.js cargado y exporta state y THEMES', 'ok');
+  } else {
+    log('✗ state.js no exporta lo esperado', 'err');
+  }
+} catch (e) {
+  log('✗ Error cargando state.js: ' + e.message, 'err');
+}
+
+log('=== TEST 9: js/dom.js ===', 'warn');
+try {
+  const mod = await import('./js/dom.js');
+  if (mod.photoInput && mod.setStatus) {
+    log('✓ dom.js cargado y exporta referencias del DOM', 'ok');
+  } else {
+    log('✗ dom.js no exporta lo esperado', 'err');
+  }
+} catch (e) {
+  log('✗ Error cargando dom.js: ' + e.message, 'err');
+}
+
+log('=== TEST 10: js/payment.js ===', 'warn');
+try {
+  const mod = await import('./js/payment.js');
+  if (mod.iniciarProcesoVideo) {
+    log('✓ payment.js cargado y exporta iniciarProcesoVideo', 'ok');
+  } else {
+    log('✗ payment.js no exporta iniciarProcesoVideo', 'err');
+  }
+} catch (e) {
+  log('✗ Error cargando payment.js: ' + e.message, 'err');
+}
+
+log('=== TEST 11: white_mesh.glb ===', 'warn');
+try {
+  const r = await fetch('./white_mesh.glb');
+  if (r.ok) {
+    const size = r.headers.get('content-length') || 'desconocido';
+    log('✓ white_mesh.glb existe. Tamaño: ' + size + ' bytes', 'ok');
+  } else {
+    log('✗ white_mesh.glb no existe (HTTP ' + r.status + ')', 'err');
+  }
+} catch (e) {
+  log('✗ Error verificando white_mesh.glb: ' + e.message, 'err');
+}
+
+log('=== TEST COMPLETADO ===', 'warn');
 </script>
 </body>
 </html>
