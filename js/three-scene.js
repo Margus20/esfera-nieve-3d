@@ -1,8 +1,11 @@
-import * as THREE from 'three';
+import * as THREE from '../three.module.js';
 import { SimpleOrbitControls } from './controls.js';
 import { createWoodTexture, createMarbleTexture, createContactShadowTexture } from './textures.js';
 import { cargarModelo3D } from './model-loader.js';
 import { state, THEMES } from './state.js';
+
+console.log('[three-scene] Archivo cargado');
+console.log('[three-scene] THREE version:', THREE.REVISION);
 
 let scene, camera, renderer, controls;
 let globeGlass, snowParticles, photoPlane, photoModel3D, baseMesh, textMesh, textCanvas, textTexture, snowFloor, contactShadow;
@@ -28,19 +31,33 @@ function createSimpleEnvironment(renderer) {
 }
 
 export function initThree() {
+  console.log('[three-scene] initThree() llamado');
+  
   const container = document.getElementById('canvas-container');
-  if (!container) return;
+  if (!container) {
+    console.error('[three-scene] No se encontró canvas-container');
+    return;
+  }
+
+  const rect = container.getBoundingClientRect();
+  console.log('[three-scene] Container:', rect.width, 'x', rect.height);
+
+  if (rect.width === 0 || rect.height === 0) {
+    console.error('[three-scene] Container sin dimensiones');
+    return;
+  }
 
   scene = new THREE.Scene();
   scene.background = null;
-  camera = new THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 0.1, 1000);
+  camera = new THREE.PerspectiveCamera(45, rect.width / rect.height, 0.1, 1000);
   camera.position.set(0, 1, 22);
   renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
-  renderer.setSize(container.clientWidth, container.clientHeight);
+  renderer.setSize(rect.width, rect.height);
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.2;
   container.appendChild(renderer.domElement);
+  console.log('[three-scene] Renderer creado');
 
   controls = new SimpleOrbitControls(camera, renderer.domElement);
   controls.enableDamping = true;
@@ -50,6 +67,7 @@ export function initThree() {
   controls.maxDistance = 28;
   controls.maxPolarAngle = Math.PI / 2 + 0.2;
   controls.enabled = false;
+  console.log('[three-scene] Controles creados');
 
   scene.environment = createSimpleEnvironment(renderer);
   scene.add(new THREE.AmbientLight(0xffffff, 0.8));
@@ -59,6 +77,7 @@ export function initThree() {
   const fillLight = new THREE.DirectionalLight(0xffffff, 0.5);
   fillLight.position.set(-5, 0, 5);
   scene.add(fillLight);
+  console.log('[three-scene] Luces creadas');
 
   // Base
   const profilePoints = [];
@@ -73,6 +92,7 @@ export function initThree() {
   baseMesh = new THREE.Mesh(baseGeo, baseMat);
   baseMesh.position.y = -8;
   scene.add(baseMesh);
+  console.log('[three-scene] Base creada');
 
   // Cinta con texto
   textCanvas = document.createElement('canvas');
@@ -86,6 +106,7 @@ export function initThree() {
   textMesh.position.y = -6;
   scene.add(textMesh);
   document.fonts.ready.then(() => updateBaseText(state.lastText || "Feliz Navidad", "gold"));
+  console.log('[three-scene] Cinta creada');
 
   // Piso de nieve
   const snowFloorGeo = new THREE.SphereGeometry(4.8, 64, 32, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2);
@@ -100,6 +121,7 @@ export function initThree() {
   snowFloor.position.y = -2.5;
   snowFloor.renderOrder = 1;
   scene.add(snowFloor);
+  console.log('[three-scene] Piso de nieve creado');
 
   // Foto plana (oculta por defecto)
   photoPlane = new THREE.Mesh(new THREE.PlaneGeometry(3.5, 3.5), new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, side: THREE.DoubleSide, roughness: 0.5 }));
@@ -107,6 +129,7 @@ export function initThree() {
   photoPlane.renderOrder = 10;
   photoPlane.visible = false;
   scene.add(photoPlane);
+  console.log('[three-scene] Foto plana creada (oculta)');
 
   // Sombra de contacto
   contactShadow = new THREE.Mesh(new THREE.PlaneGeometry(3.5, 3.5), new THREE.MeshBasicMaterial({ map: createContactShadowTexture(), transparent: true, depthWrite: false, opacity: 0.8 }));
@@ -114,12 +137,14 @@ export function initThree() {
   contactShadow.position.set(0, -2.45, 0);
   contactShadow.renderOrder = 5;
   scene.add(contactShadow);
+  console.log('[three-scene] Sombra creada');
 
   // Cristal
   globeGlass = new THREE.Mesh(new THREE.SphereGeometry(5, 64, 64), new THREE.MeshPhysicalMaterial({ color: 0xffffff, metalness: 0.0, roughness: 0.05, transparent: true, opacity: 0.15, clearcoat: 1.0, clearcoatRoughness: 0.05, depthWrite: false, side: THREE.FrontSide }));
   globeGlass.position.y = 0;
   globeGlass.renderOrder = 100;
   scene.add(globeGlass);
+  console.log('[three-scene] Cristal creado');
 
   // Nieve
   const snowGeo = new THREE.BufferGeometry();
@@ -138,12 +163,21 @@ export function initThree() {
   snowParticles = new THREE.Points(snowGeo, new THREE.PointsMaterial({ color: 0xffffff, size: 0.12, transparent: true, opacity: 0.9, depthWrite: false }));
   snowParticles.renderOrder = 999;
   scene.add(snowParticles);
+  console.log('[three-scene] Nieve creada');
 
   // Cargar modelo 3D
-  cargarModelo3D(scene, photoPlane).then((model) => { photoModel3D = model; }).catch(() => {});
+  console.log('[three-scene] Cargando modelo 3D...');
+  cargarModelo3D(scene, photoPlane).then((model) => { 
+    photoModel3D = model; 
+    console.log('[three-scene] Modelo 3D cargado exitosamente');
+  }).catch((err) => {
+    console.error('[three-scene] Error cargando modelo:', err);
+  });
 
+  console.log('[three-scene] Iniciando animación...');
   animate();
   window.addEventListener('resize', onWindowResize);
+  console.log('[three-scene] Animación iniciada');
 }
 
 export function updateBaseText(text, themeName = "gold") {
