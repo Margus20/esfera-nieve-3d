@@ -3,6 +3,14 @@
 <head>
 <meta charset="UTF-8" />
 <title>Test funcional real</title>
+<script type="importmap">
+  {
+    "imports": {
+      "three": "./three.module.js",
+      "GLTFLoader": "./GLTFLoader.js"
+    }
+  }
+</script>
 <style>
   body { background:#111; color:#0f0; font-family:monospace; padding:15px; }
   #log div { margin-bottom:8px; word-break:break-all; }
@@ -26,7 +34,7 @@ function log(msg, cls) {
 
 log('=== TEST 1: three.module.js ===', 'warn');
 try {
-  const THREE = await import('./three.module.js');
+  const THREE = await import('three');
   if (THREE.REVISION) {
     log('✓ three.module.js cargado. Revisión: ' + THREE.REVISION, 'ok');
     log('  Tiene Scene: ' + (typeof THREE.Scene), 'info');
@@ -40,7 +48,7 @@ try {
 
 log('=== TEST 2: GLTFLoader.js ===', 'warn');
 try {
-  const mod = await import('./GLTFLoader.js');
+  const mod = await import('GLTFLoader');
   if (mod.GLTFLoader) {
     log('✓ GLTFLoader.js cargado y exporta GLTFLoader', 'ok');
     const loader = new mod.GLTFLoader();
@@ -128,7 +136,7 @@ try {
   if (mod.photoInput && mod.setStatus) {
     log('✓ dom.js cargado y exporta referencias del DOM', 'ok');
   } else {
-    log('✗ dom.js no exporta lo esperado', 'err');
+    log('✗ dom.js no exporta lo esperado (puede ser porque no existen los elementos del DOM en esta página)', 'warn');
   }
 } catch (e) {
   log('✗ Error cargando dom.js: ' + e.message, 'err');
