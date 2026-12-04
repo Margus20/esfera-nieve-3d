@@ -80,7 +80,7 @@
 
   <footer class="footer-note">Usa únicamente fotos propias o con permiso para compartir con tus familiares.</footer>
 
-  <!-- CONSOLA DE DIAGNÓSTICO REAL -->
+  <!-- CONSOLA DE DIAGNÓSTICO CORREGIDA: imports limpios, sin query strings -->
   <script>
     (function() {
       var consola = document.createElement('div');
@@ -102,7 +102,6 @@
 
       log('=== DIAGNÓSTICO REAL INICIADO ===', 'warning');
 
-      // Capturar errores globales
       window.addEventListener('error', function(e) {
         log('ERROR GLOBAL: ' + (e.message || 'desconocido'), 'error');
         if (e.filename) log('  Archivo: ' + e.filename + ':' + e.lineno, 'warning');
@@ -112,7 +111,6 @@
         log('PROMESA RECHAZADA: ' + (e.reason && e.reason.message ? e.reason.message : String(e.reason)), 'error');
       });
 
-      // Interceptar console.error
       var origError = console.error;
       console.error = function() {
         var args = Array.prototype.slice.call(arguments);
@@ -121,9 +119,9 @@
         origError.apply(console, arguments);
       };
 
-      // Función para leer contenido real con cache-busting
+      // Lectura con cache-busting SOLO en fetch, no en imports
       function leerArchivo(url, esperado) {
-        return fetch(url + '?t=' + Date.now() + Math.random()).then(function(r) {
+        return fetch(url + '?nocache=' + Date.now()).then(function(r) {
           if (!r.ok) {
             log('✗ ' + url + ' NO EXISTE (HTTP ' + r.status + ')', 'error');
             return null;
@@ -145,9 +143,8 @@
         });
       }
 
-      // Diagnóstico secuencial
       async function diagnosticar() {
-        log('--- Leyendo archivos reales ---', 'warning');
+        log('--- Fase 1: Leyendo contenido real ---', 'warning');
         
         var three = await leerArchivo('./three.module.js', 1000000);
         var gltf = await leerArchivo('./GLTFLoader.js', 100000);
@@ -157,36 +154,36 @@
         var textures = await leerArchivo('./js/textures.js', 1200);
         var loader = await leerArchivo('./js/model-loader.js', 900);
 
-        log('--- Verificando imports ---', 'warning');
+        log('--- Fase 2: Importando módulos SIN query strings ---', 'warning');
 
-        // Probar import de three
+        // Import de three: ruta limpia
         if (three) {
           try {
-            var THREE = await import('./three.module.js?t=' + Date.now());
+            var THREE = await import('./three.module.js');
             log('✓ three.module.js importado. Revisión: ' + THREE.REVISION, 'success');
           } catch (e) {
             log('✗ Error importando three: ' + e.message, 'error');
           }
         }
 
-        // Probar import de GLTFLoader
+        // Import de GLTFLoader: usar el nombre del importmap, NO la ruta con query
         if (gltf) {
           try {
-            var mod = await import('./GLTFLoader.js?t=' + Date.now());
+            var mod = await import('GLTFLoader');
             if (mod && mod.GLTFLoader) {
-              log('✓ GLTFLoader.js importado correctamente', 'success');
+              log('✓ GLTFLoader importado correctamente vía importmap', 'success');
             } else {
-              log('✗ GLTFLoader.js no exporta GLTFLoader', 'error');
+              log('✗ GLTFLoader no exporta GLTFLoader', 'error');
             }
           } catch (e) {
             log('✗ Error importando GLTFLoader: ' + e.message, 'error');
           }
         }
 
-        // Probar import de three-scene
+        // Import de three-scene: ruta limpia
         if (scene) {
           try {
-            var mod = await import('./js/three-scene.js?t=' + Date.now());
+            var mod = await import('./js/three-scene.js');
             if (mod && mod.initThree) {
               log('✓ three-scene.js importado, tiene initThree', 'success');
             } else {
@@ -194,6 +191,16 @@
             }
           } catch (e) {
             log('✗ Error importando three-scene: ' + e.message, 'error');
+          }
+        }
+
+        // Import de main: ruta limpia (este es el que realmente carga la esfera)
+        if (main) {
+          try {
+            await import('./js/main.js');
+            log('✓ main.js importado sin errores de parseo', 'success');
+          } catch (e) {
+            log('✗ Error importando main.js: ' + e.message, 'error');
           }
         }
 
