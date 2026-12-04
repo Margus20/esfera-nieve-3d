@@ -6,12 +6,10 @@
   <title>Esfera de Nieve 3D</title>
   <link rel="stylesheet" href="styles.css" />
   
-  <!-- Fuente navideña de Google Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Mountains+of+Christmas:wght@400;700&display=swap" rel="stylesheet">
 
-  <!-- IMPORT MAP PARA THREE.JS Y EL CARGADOR DE MODELOS 3D -->
   <script type="importmap">
     {
       "imports": {
@@ -33,17 +31,10 @@
   </main>
 
   <section class="panel">
-    <label for="photoInput" class="btn btn-photo" aria-label="Seleccionar una foto personal para la esfera">Seleccionar foto personal</label>
+    <label for="photoInput" class="btn btn-photo">Seleccionar foto personal</label>
     <input type="file" id="photoInput" accept="image/*" aria-hidden="true" />
 
-    <input
-      type="text"
-      id="dedicationInput"
-      maxlength="26"
-      placeholder="Escribe tu dedicatoria..."
-      value="Feliz Navidad"
-      aria-label="Escribe tu dedicatoria navideña"
-    />
+    <input type="text" id="dedicationInput" maxlength="26" placeholder="Escribe tu dedicatoria..." value="Feliz Navidad" />
 
     <div class="selector-label">Desliza para elegir Cinta:</div>
     <div class="carousel-container">
@@ -87,81 +78,129 @@
     </div>
   </div>
 
-  <footer class="footer-note">
-    Usa únicamente fotos propias o con permiso para compartir con tus familiares.
-  </footer>
+  <footer class="footer-note">Usa únicamente fotos propias o con permiso para compartir con tus familiares.</footer>
 
-  <!-- CONSOLA DE DIAGNÓSTICO MEJORADA -->
+  <!-- CONSOLA DE DIAGNÓSTICO REAL -->
   <script>
     (function() {
       var consola = document.createElement('div');
       consola.id = 'consola-diagnostico';
-      consola.style.cssText = 'position:fixed;top:10px;left:10px;right:10px;background:rgba(0,0,0,0.95);color:#00ff00;font-family:monospace;font-size:11px;padding:10px;border-radius:8px;z-index:9999;max-height:300px;overflow-y:auto;border:2px solid #00ff00;';
+      consola.style.cssText = 'position:fixed;top:10px;left:10px;right:10px;background:rgba(0,0,0,0.95);color:#00ff00;font-family:monospace;font-size:10px;padding:8px;border-radius:8px;z-index:9999;max-height:350px;overflow-y:auto;border:2px solid #00ff00;';
       document.body.appendChild(consola);
 
       function log(mensaje, tipo) {
         tipo = tipo || 'info';
-        var color = tipo === 'error' ? '#ff5555' : tipo === 'warning' ? '#ffaa00' : '#00ff00';
+        var color = tipo === 'error' ? '#ff5555' : tipo === 'warning' ? '#ffaa00' : tipo === 'success' ? '#00ff00' : '#00ff00';
         var linea = document.createElement('div');
         linea.style.color = color;
-        linea.style.marginBottom = '4px';
+        linea.style.marginBottom = '3px';
         linea.style.wordBreak = 'break-all';
         linea.textContent = '[' + tipo.toUpperCase() + '] ' + mensaje;
         consola.appendChild(linea);
         consola.scrollTop = consola.scrollHeight;
       }
 
-      log('Diagnóstico iniciado', 'info');
+      log('=== DIAGNÓSTICO REAL INICIADO ===', 'warning');
 
-      // Capturar TODOS los errores, incluidos los de módulos
+      // Capturar errores globales
       window.addEventListener('error', function(e) {
-        var msg = e.message || (e.error && e.error.message) || 'Error desconocido';
-        log('ERROR: ' + msg, 'error');
-        if (e.filename) log('  en: ' + e.filename + ':' + e.lineno, 'warning');
+        log('ERROR GLOBAL: ' + (e.message || 'desconocido'), 'error');
+        if (e.filename) log('  Archivo: ' + e.filename + ':' + e.lineno, 'warning');
       });
 
       window.addEventListener('unhandledrejection', function(e) {
-        var msg = e.reason && e.reason.message ? e.reason.message : String(e.reason);
-        log('PROMESA RECHAZADA: ' + msg, 'error');
+        log('PROMESA RECHAZADA: ' + (e.reason && e.reason.message ? e.reason.message : String(e.reason)), 'error');
       });
 
-      // Interceptar console.error y console.warn para mostrarlos en la consola visual
-      var originalError = console.error;
-      var originalWarn = console.warn;
+      // Interceptar console.error
+      var origError = console.error;
       console.error = function() {
         var args = Array.prototype.slice.call(arguments);
         var msg = args.map(function(a) { return typeof a === 'object' ? JSON.stringify(a) : String(a); }).join(' ');
         log('console.error: ' + msg, 'error');
-        originalError.apply(console, arguments);
-      };
-      console.warn = function() {
-        var args = Array.prototype.slice.call(arguments);
-        var msg = args.map(function(a) { return typeof a === 'object' ? JSON.stringify(a) : String(a); }).join(' ');
-        log('console.warn: ' + msg, 'warning');
-        originalWarn.apply(console, arguments);
+        origError.apply(console, arguments);
       };
 
-      // Verificar archivos
-      var archivos = ['./three.module.js', './GLTFLoader.js', './white_mesh.glb', './js/main.js', './js/three-scene.js', './js/controls.js', './js/textures.js', './js/model-loader.js'];
-      function verificar(i) {
-        if (i >= archivos.length) {
-          log('Verificación de archivos terminada', 'info');
-          return;
-        }
-        var url = archivos[i];
-        fetch(url, { method: 'HEAD' }).then(function(r) {
-          if (r.ok) {
-            log('EXISTE: ' + url + ' (' + (r.headers.get('content-length') || '?') + ' bytes)', 'info');
-          } else {
-            log('NO EXISTE: ' + url + ' (HTTP ' + r.status + ')', 'error');
+      // Función para leer contenido real con cache-busting
+      function leerArchivo(url, esperado) {
+        return fetch(url + '?t=' + Date.now() + Math.random()).then(function(r) {
+          if (!r.ok) {
+            log('✗ ' + url + ' NO EXISTE (HTTP ' + r.status + ')', 'error');
+            return null;
           }
-          verificar(i + 1);
+          return r.text();
+        }).then(function(texto) {
+          if (!texto) return;
+          var tam = texto.length;
+          var ok = tam >= esperado;
+          log((ok ? '✓' : '✗') + ' ' + url + ': ' + tam + ' chars (esperado ' + esperado + '+)', ok ? 'success' : 'error');
+          var inicio = texto.trim().substring(0, 50).replace(/\n/g, ' ');
+          var final = texto.trim().substring(texto.length - 50).replace(/\n/g, ' ');
+          log('  INICIO: ' + inicio, 'warning');
+          log('  FINAL: ...' + final, 'warning');
+          return texto;
         }).catch(function(err) {
-          log('FALLO: ' + url + ' - ' + err.message, 'error');
-          verificar(i + 1);
+          log('✗ FALLO leyendo ' + url + ': ' + err.message, 'error');
+          return null;
         });
       }
-      verificar(0);
+
+      // Diagnóstico secuencial
+      async function diagnosticar() {
+        log('--- Leyendo archivos reales ---', 'warning');
+        
+        var three = await leerArchivo('./three.module.js', 1000000);
+        var gltf = await leerArchivo('./GLTFLoader.js', 100000);
+        var scene = await leerArchivo('./js/three-scene.js', 7000);
+        var main = await leerArchivo('./js/main.js', 5000);
+        var controls = await leerArchivo('./js/controls.js', 3000);
+        var textures = await leerArchivo('./js/textures.js', 1200);
+        var loader = await leerArchivo('./js/model-loader.js', 900);
+
+        log('--- Verificando imports ---', 'warning');
+
+        // Probar import de three
+        if (three) {
+          try {
+            var THREE = await import('./three.module.js?t=' + Date.now());
+            log('✓ three.module.js importado. Revisión: ' + THREE.REVISION, 'success');
+          } catch (e) {
+            log('✗ Error importando three: ' + e.message, 'error');
+          }
+        }
+
+        // Probar import de GLTFLoader
+        if (gltf) {
+          try {
+            var mod = await import('./GLTFLoader.js?t=' + Date.now());
+            if (mod && mod.GLTFLoader) {
+              log('✓ GLTFLoader.js importado correctamente', 'success');
+            } else {
+              log('✗ GLTFLoader.js no exporta GLTFLoader', 'error');
+            }
+          } catch (e) {
+            log('✗ Error importando GLTFLoader: ' + e.message, 'error');
+          }
+        }
+
+        // Probar import de three-scene
+        if (scene) {
+          try {
+            var mod = await import('./js/three-scene.js?t=' + Date.now());
+            if (mod && mod.initThree) {
+              log('✓ three-scene.js importado, tiene initThree', 'success');
+            } else {
+              log('✗ three-scene.js no tiene initThree', 'error');
+            }
+          } catch (e) {
+            log('✗ Error importando three-scene: ' + e.message, 'error');
+          }
+        }
+
+        log('=== DIAGNÓSTICO COMPLETADO ===', 'warning');
+      }
+
+      diagnosticar();
     })();
   </script>
 
