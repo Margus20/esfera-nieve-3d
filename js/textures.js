@@ -1,6 +1,9 @@
-import * as THREE from 'three';
+import * as THREE from '../three.module.js';
+
+console.log('[textures] Archivo cargado');
 
 export function createWoodTexture() {
+  console.log('[textures] createWoodTexture() llamado');
   const canvas = document.createElement('canvas');
   canvas.width = 512; canvas.height = 512;
   const ctx = canvas.getContext('2d');
@@ -21,6 +24,7 @@ export function createWoodTexture() {
 }
 
 export function createMarbleTexture() {
+  console.log('[textures] createMarbleTexture() llamado');
   const canvas = document.createElement('canvas');
   canvas.width = 512; canvas.height = 512;
   const ctx = canvas.getContext('2d');
@@ -40,6 +44,7 @@ export function createMarbleTexture() {
 }
 
 export function createContactShadowTexture() {
+  console.log('[textures] createContactShadowTexture() llamado');
   const canvas = document.createElement('canvas');
   canvas.width = 256; canvas.height = 256;
   const ctx = canvas.getContext('2d');
