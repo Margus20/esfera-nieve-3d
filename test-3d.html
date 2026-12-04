@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Diagnóstico 3D</title>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./three.module.js",
+        "GLTFLoader": "./GLTFLoader.js"
+      }
+    }
+  </script>
+  <style>
+    body { background: #111; color: #eee; font-family: monospace; padding: 15px; }
+    #log div { margin-bottom: 6px; word-break: break-all; }
+    .ok { color: #00ff00; }
+    .err { color: #ff5555; }
+    .warn { color: #ffaa00; }
+    #visor { width: 100%; height: 300px; background: #222; margin-top: 15px; border: 1px solid #444; }
+    h1 { color: #fff; font-size: 18px; }
+  </style>
+</head>
+<body>
+  <h1>Diagnóstico de archivos Three.js</h1>
+  <div id="log"></div>
+  <div id="visor"></div>
+
+  <script type="module">
+    const logDiv = document.getElementById('log');
+    function log(msg, tipo) {
+      const d = document.createElement('div');
+      d.className = tipo || 'ok';
+      d.textContent = msg;
+      logDiv.appendChild(d);
+    }
+
+    let THREE = null;
+    let LoaderClass = null;
+
+    // PRUEBA 1: three.module.js
+    log('Probando three.module.js...', 'warn');
+    try {
+      THREE = await import('three');
+      if (THREE && THREE.REVISION) {
+        log('OK three.module.js cargado. Revisión: ' + THREE.REVISION, 'ok');
+      } else {
+        log('ERROR three.module.js cargó pero no tiene REVISION, está corrupto', 'err');
+      }
+    } catch (e) {
+      log('ERROR three.module.js FALLÓ: ' + e.message, 'err');
+    }
+
+    // PRUEBA 2: GLTFLoader.js
+    log('Probando GLTFLoader.js...', 'warn');
+    try {
+      const mod = await import('GLTFLoader');
+      if (mod && mod.GLTFLoader) {
+        LoaderClass = mod.GLTFLoader;
+        log('OK GLTFLoader.js cargado y exporta la clase', 'ok');
+      } else {
+        log('ERROR GLTFLoader.js cargó pero NO exporta GLTFLoader, está truncado', 'err');
+      }
+    } catch (e) {
+      log('ERROR GLTFLoader.js FALLÓ: ' + e.message, 'err');
+    }
+
+    // PRUEBA 3: white_mesh.glb
+    if (THREE && LoaderClass) {
+      log('Probando white_mesh.glb...', 'warn');
+      try {
+        const loader = new LoaderClass();
+        const gltf = await loader.loadAsync('./white_mesh.glb');
+        let vertices = 0;
+        let conTextura = false;
+        gltf.scene.traverse((obj) => {
+          if (obj.isMesh && obj.geometry) {
+            const pos = obj.geometry.attributes.position;
+            if (pos) vertices += pos.count;
+            if (obj.material && obj.material.map) conTextura = true;
+          }
+        });
+        log('OK Modelo cargado. Vértices: ' + vertices + '. ¿Tiene textura de color? ' + (conTextura ? 'SÍ' : 'NO, viene blanco'), 'ok');
+
+        // Mostrar el modelo en el visor
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x333344);
+        const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 100);
+        const box = new THREE.Box3().setFromObject(gltf.scene);
+        const center = box.getCenter(new THREE.Vector3());
+        const size = box.getSize(new THREE.Vector3());
+        const maxDim = Math.max(size.x, size.y, size.z);
+        gltf.scene.position.sub(center);
+        camera.position.set(0, 0, maxDim * 2.2);
+        scene.add(gltf.scene);
+        scene.add(new THREE.AmbientLight(0xffffff, 1.2));
+        const dl = new THREE.DirectionalLight(0xffffff, 1.5);
+        dl.position.set(2, 3, 4);
+        scene.add(dl);
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(300, 300);
+        document.getElementById('visor').appendChild(renderer.domElement);
+        let ang = 0;
+        (function animar() {
+          requestAnimationFrame(animar);
+          ang += 0.01;
+          gltf.scene.rotation.y = ang;
+          renderer.render(scene, camera);
+        })();
+        log('El perrito 3D debería estar girando en el recuadro de abajo', 'ok');
+      } catch (e) {
+        log('ERROR al cargar white_mesh.glb: ' + e.message, 'err');
+      }
+    } else {
+      log('No se puede probar el modelo porque three o GLTFLoader fallaron', 'err');
+    }
+
+    log('Diagnóstico terminado', 'warn');
+  </script>
+</body>
+</html>
