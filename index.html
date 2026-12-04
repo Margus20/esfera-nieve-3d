@@ -91,12 +91,12 @@
     Usa únicamente fotos propias o con permiso para compartir con tus familiares.
   </footer>
 
-  <!-- CONSOLA DE DIAGNÓSTICO -->
+  <!-- CONSOLA DE DIAGNÓSTICO MEJORADA -->
   <script>
     (function() {
       var consola = document.createElement('div');
       consola.id = 'consola-diagnostico';
-      consola.style.cssText = 'position:fixed;top:10px;left:10px;right:10px;background:rgba(0,0,0,0.92);color:#00ff00;font-family:monospace;font-size:12px;padding:10px;border-radius:8px;z-index:9999;max-height:260px;overflow-y:auto;border:2px solid #00ff00;';
+      consola.style.cssText = 'position:fixed;top:10px;left:10px;right:10px;background:rgba(0,0,0,0.95);color:#00ff00;font-family:monospace;font-size:11px;padding:10px;border-radius:8px;z-index:9999;max-height:300px;overflow-y:auto;border:2px solid #00ff00;';
       document.body.appendChild(consola);
 
       function log(mensaje, tipo) {
@@ -113,40 +113,36 @@
 
       log('Diagnóstico iniciado', 'info');
 
+      // Capturar TODOS los errores, incluidos los de módulos
       window.addEventListener('error', function(e) {
         var msg = e.message || (e.error && e.error.message) || 'Error desconocido';
-        log('ERROR DETECTADO: ' + msg, 'error');
-        if (e.filename) log('  en archivo: ' + e.filename, 'warning');
+        log('ERROR: ' + msg, 'error');
+        if (e.filename) log('  en: ' + e.filename + ':' + e.lineno, 'warning');
       });
+
       window.addEventListener('unhandledrejection', function(e) {
-        log('RECHAZO sin manejar: ' + (e.reason && e.reason.message ? e.reason.message : e.reason), 'error');
+        var msg = e.reason && e.reason.message ? e.reason.message : String(e.reason);
+        log('PROMESA RECHAZADA: ' + msg, 'error');
       });
 
-      var mapa = document.querySelector('script[type="importmap"]');
-      if (mapa) {
-        log('Importmap encontrado', 'info');
-        try {
-          var obj = JSON.parse(mapa.textContent);
-          var claves = Object.keys(obj.imports || {});
-          log('  Rutas definidas: ' + claves.join(' | '), 'info');
-        } catch (err) {
-          log('  El importmap tiene error de sintaxis JSON: ' + err.message, 'error');
-        }
-      } else {
-        log('NO se encontró importmap', 'error');
-      }
+      // Interceptar console.error y console.warn para mostrarlos en la consola visual
+      var originalError = console.error;
+      var originalWarn = console.warn;
+      console.error = function() {
+        var args = Array.prototype.slice.call(arguments);
+        var msg = args.map(function(a) { return typeof a === 'object' ? JSON.stringify(a) : String(a); }).join(' ');
+        log('console.error: ' + msg, 'error');
+        originalError.apply(console, arguments);
+      };
+      console.warn = function() {
+        var args = Array.prototype.slice.call(arguments);
+        var msg = args.map(function(a) { return typeof a === 'object' ? JSON.stringify(a) : String(a); }).join(' ');
+        log('console.warn: ' + msg, 'warning');
+        originalWarn.apply(console, arguments);
+      };
 
-      // Verificar los archivos de Three.js, el modelo 3D y los módulos de la carpeta js
-      var archivos = [
-        './three.module.js',
-        './GLTFLoader.js',
-        './white_mesh.glb',
-        './js/main.js',
-        './js/three-scene.js',
-        './js/controls.js',
-        './js/textures.js',
-        './js/model-loader.js'
-      ];
+      // Verificar archivos
+      var archivos = ['./three.module.js', './GLTFLoader.js', './white_mesh.glb', './js/main.js', './js/three-scene.js', './js/controls.js', './js/textures.js', './js/model-loader.js'];
       function verificar(i) {
         if (i >= archivos.length) {
           log('Verificación de archivos terminada', 'info');
@@ -155,13 +151,13 @@
         var url = archivos[i];
         fetch(url, { method: 'HEAD' }).then(function(r) {
           if (r.ok) {
-            log('EXISTE: ' + url + ' (tamaño: ' + (r.headers.get('content-length') || 'desconocido') + ' bytes)', 'info');
+            log('EXISTE: ' + url + ' (' + (r.headers.get('content-length') || '?') + ' bytes)', 'info');
           } else {
-            log('NO EXISTE: ' + url + ' (estado HTTP ' + r.status + ')', 'error');
+            log('NO EXISTE: ' + url + ' (HTTP ' + r.status + ')', 'error');
           }
           verificar(i + 1);
         }).catch(function(err) {
-          log('FALLO al consultar ' + url + ': ' + err.message, 'error');
+          log('FALLO: ' + url + ' - ' + err.message, 'error');
           verificar(i + 1);
         });
       }
