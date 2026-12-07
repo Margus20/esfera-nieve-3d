@@ -61,15 +61,36 @@ dom.frostBtn.addEventListener("click", () => {
   dom.setStatus("Limpiando la escarcha... ¡Mira cómo se revela la foto!");
 });
 
+// Botón empañar de nuevo (nuevo)
+let refrostBtn = document.getElementById('refrostBtn');
+if (!refrostBtn) {
+  refrostBtn = document.createElement('button');
+  refrostBtn.id = 'refrostBtn';
+  refrostBtn.className = 'btn btn-frost';
+  refrostBtn.textContent = 'Empañar de nuevo';
+  refrostBtn.style.cssText = 'background: linear-gradient(145deg, #94a3b8, #64748b); color: white;';
+  const actionGrid = document.querySelector('.action-grid');
+  if (actionGrid) {
+    actionGrid.appendChild(refrostBtn);
+  }
+}
+refrostBtn.addEventListener("click", () => {
+  addFrost3D();
+  dom.setStatus("Esfera empañada nuevamente. Desliza el dedo para limpiar.");
+});
+
 let lastAccel = { x: 0, y: 0, z: 0 };
+let lastShakeTime = 0;
 window.addEventListener("devicemotion", (e) => {
   const acc = e.accelerationIncludingGravity;
   if (!acc) return;
   const delta = Math.abs(acc.x - lastAccel.x) + Math.abs(acc.y - lastAccel.y) + Math.abs(acc.z - lastAccel.z);
-  if (delta > 28) {
+  const now = Date.now();
+  if (delta > 28 && now - lastShakeTime > 1000) {
     shake3DSnow();
     addFrost3D();
     dom.setStatus("¡Agitado por movimiento!");
+    lastShakeTime = now;
   }
   lastAccel = { x: acc.x, y: acc.y, z: acc.z };
 });
@@ -130,14 +151,48 @@ async function recordAndDownloadVideo(durationMs = VIDEO_DURATION_MS) {
 
   state.isRecording = true;
   dom.videoBtn.disabled = true;
-  dom.setStatus("Grabando clip 3D...");
+  dom.setStatus("Grabando video de 5 segundos...");
   shake3DSnow();
+
+  // Configurar rotación automática de la cámara
+  const camera = window.__threeCamera;
+  const controls = window.__threeControls;
+  let rotationAngle = 0;
+  const rotationSpeed = (Math.PI * 2) / (durationMs / 1000); // 360 grados en durationMs segundos
+  let animationId = null;
+
+  if (camera && controls) {
+    // Desactivar controles durante la grabación
+    controls.enabled = false;
+    const startPos = camera.position.clone();
+    const radius = Math.sqrt(startPos.x ** 2 + startPos.z ** 2);
+    const startAngle = Math.atan2(startPos.x, startPos.z);
+    const startTime = Date.now();
+
+    function rotateCamera() {
+      const elapsed = Date.now() - startTime;
+      const progress = elapsed / durationMs;
+      const angle = startAngle + progress * Math.PI * 2;
+      
+      camera.position.x = Math.sin(angle) * radius;
+      camera.position.z = Math.cos(angle) * radius;
+      camera.lookAt(0, 0, 0);
+      
+      if (elapsed < durationMs) {
+        animationId = requestAnimationFrame(rotateCamera);
+      }
+    }
+    rotateCamera();
+  }
 
   recorder.ondataavailable = (event) => {
     if (event.data && event.data.size > 0) chunks.push(event.data);
   };
 
   recorder.onstop = () => {
+    if (animationId) cancelAnimationFrame(animationId);
+    if (controls) controls.enabled = true;
+    
     const finalType = recorder.mimeType || mimeType || "video/webm";
     const extension = finalType.includes("mp4") ? "mp4" : "webm";
     const blob = new Blob(chunks, { type: finalType });
@@ -149,7 +204,7 @@ async function recordAndDownloadVideo(durationMs = VIDEO_DURATION_MS) {
     setTimeout(() => URL.revokeObjectURL(url), 2000);
     state.isRecording = false;
     dom.videoBtn.disabled = false;
-    dom.setStatus(`¡Video 3D descargado con éxito!`);
+    dom.setStatus(`¡Video de 5 segundos descargado!`);
   };
 
   recorder.start();
