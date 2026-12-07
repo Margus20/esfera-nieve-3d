@@ -61,7 +61,7 @@ dom.frostBtn.addEventListener("click", () => {
   dom.setStatus("Limpiando la escarcha... ¡Mira cómo se revela la foto!");
 });
 
-// Botón empañar de nuevo (nuevo)
+// Botón empañar de nuevo
 let refrostBtn = document.getElementById('refrostBtn');
 if (!refrostBtn) {
   refrostBtn = document.createElement('button');
@@ -134,64 +134,53 @@ dom.shareBtn.addEventListener("click", async () => {
 
 function getSupportedMimeType() {
   if (typeof MediaRecorder === "undefined" || !MediaRecorder.isTypeSupported) return "";
-  const candidates = ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm", "video/mp4"];
+  const candidates = [
+    "video/mp4;codecs=h264",
+    "video/mp4",
+    "video/webm;codecs=vp9",
+    "video/webm;codecs=vp8",
+    "video/webm"
+  ];
   return candidates.find((type) => MediaRecorder.isTypeSupported(type)) || "";
 }
 
-async function recordAndDownloadVideo(durationMs = VIDEO_DURATION_MS) {
+async function recordAndDownloadVideo(durationMs = 5000) {
   const canvas3D = getRendererCanvas();
   if (!canvas3D.captureStream || typeof MediaRecorder === "undefined") {
     return dom.setStatus("Tu navegador no soporta grabación de video 3D.");
   }
 
+  const controls = window.__threeControls;
   const mimeType = getSupportedMimeType();
   const stream = canvas3D.captureStream(30);
   const recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
   const chunks = [];
+
+  const wasEnabled = controls ? controls.enabled : false;
+  const wasAutoRotate = controls ? controls.autoRotate : false;
+  const wasAutoRotateSpeed = controls ? controls.autoRotateSpeed : 2.0;
+
+  if (controls) {
+    controls.enabled = false;
+    controls.autoRotate = true;
+    controls.autoRotateSpeed = 12;
+  }
 
   state.isRecording = true;
   dom.videoBtn.disabled = true;
   dom.setStatus("Grabando video de 5 segundos...");
   shake3DSnow();
 
-  // Configurar rotación automática de la cámara
-  const camera = window.__threeCamera;
-  const controls = window.__threeControls;
-  let rotationAngle = 0;
-  const rotationSpeed = (Math.PI * 2) / (durationMs / 1000); // 360 grados en durationMs segundos
-  let animationId = null;
-
-  if (camera && controls) {
-    // Desactivar controles durante la grabación
-    controls.enabled = false;
-    const startPos = camera.position.clone();
-    const radius = Math.sqrt(startPos.x ** 2 + startPos.z ** 2);
-    const startAngle = Math.atan2(startPos.x, startPos.z);
-    const startTime = Date.now();
-
-    function rotateCamera() {
-      const elapsed = Date.now() - startTime;
-      const progress = elapsed / durationMs;
-      const angle = startAngle + progress * Math.PI * 2;
-      
-      camera.position.x = Math.sin(angle) * radius;
-      camera.position.z = Math.cos(angle) * radius;
-      camera.lookAt(0, 0, 0);
-      
-      if (elapsed < durationMs) {
-        animationId = requestAnimationFrame(rotateCamera);
-      }
-    }
-    rotateCamera();
-  }
-
   recorder.ondataavailable = (event) => {
     if (event.data && event.data.size > 0) chunks.push(event.data);
   };
 
   recorder.onstop = () => {
-    if (animationId) cancelAnimationFrame(animationId);
-    if (controls) controls.enabled = true;
+    if (controls) {
+      controls.autoRotate = wasAutoRotate;
+      controls.autoRotateSpeed = wasAutoRotateSpeed;
+      controls.enabled = wasEnabled;
+    }
     
     const finalType = recorder.mimeType || mimeType || "video/webm";
     const extension = finalType.includes("mp4") ? "mp4" : "webm";
