@@ -220,11 +220,12 @@ export function initThree() {
   crearCapaEscarcha();
   console.log('[three-scene] Capa de escarcha táctil creada');
 
-  // Eventos táctiles para limpiar escarcha
+  // Eventos táctiles para limpiar escarcha (solo cuando controles están desactivados)
   const canvas = renderer.domElement;
   let isTouching = false;
   
   canvas.addEventListener('touchstart', (e) => {
+    if (controls.enabled) return;
     if (frostProgress > 0.05) {
       isTouching = true;
       const touch = e.touches[0];
@@ -233,6 +234,7 @@ export function initThree() {
   }, { passive: true });
   
   canvas.addEventListener('touchmove', (e) => {
+    if (controls.enabled) return;
     if (isTouching && frostProgress > 0.05) {
       const touch = e.touches[0];
       limpiarEscarchaEn(touch.clientX, touch.clientY, 40);
@@ -243,12 +245,14 @@ export function initThree() {
   canvas.addEventListener('touchcancel', () => { isTouching = false; });
   
   canvas.addEventListener('mousedown', (e) => {
+    if (controls.enabled) return;
     if (frostProgress > 0.05) {
       isTouching = true;
       limpiarEscarchaEn(e.clientX, e.clientY, 40);
     }
   });
   canvas.addEventListener('mousemove', (e) => {
+    if (controls.enabled) return;
     if (isTouching && frostProgress > 0.05) {
       limpiarEscarchaEn(e.clientX, e.clientY, 40);
     }
