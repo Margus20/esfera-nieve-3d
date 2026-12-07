@@ -3,6 +3,7 @@ import { SimpleOrbitControls } from './controls.js';
 import { createWoodTexture, createMarbleTexture, createContactShadowTexture } from './textures.js';
 import { cargarModelo3D } from './model-loader.js';
 import { state, THEMES } from './state.js';
+import { RoomEnvironment } from 'RoomEnvironment';
 
 console.log('[three-scene] Archivo cargado');
 console.log('[three-scene] THREE version:', THREE.REVISION);
@@ -15,19 +16,69 @@ let isClearingFrost = false;
 let isAssembling = false;
 let assemblyProgress = 0;
 
-function createSimpleEnvironment(renderer) {
-  const envScene = new THREE.Scene();
-  envScene.background = new THREE.Color(0x8899aa);
-  const l1 = new THREE.DirectionalLight(0xffffff, 1.0);
-  l1.position.set(1, 1, 1);
-  envScene.add(l1);
-  const l2 = new THREE.DirectionalLight(0xffffff, 0.5);
-  l2.position.set(-1, 0.5, -1);
-  envScene.add(l2);
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  const envMap = pmrem.fromScene(envScene, 0.04).texture;
-  pmrem.dispose();
-  return envMap;
+// Capa de escarcha táctil
+let frostCanvas, frostCtx, frostTexture;
+
+function createRoomEnvironment(renderer) {
+  const pmremGenerator = new THREE.PMREMGenerator(renderer);
+  pmremGenerator.compileEquirectangularShader();
+  const envTexture = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
+  pmremGenerator.dispose();
+  return envTexture;
+}
+
+function crearCapaEscarcha() {
+  frostCanvas = document.createElement('canvas');
+  frostCanvas.width = 512;
+  frostCanvas.height = 512;
+  frostCtx = frostCanvas.getContext('2d');
+  empañarCompleto();
+  frostTexture = new THREE.CanvasTexture(frostCanvas);
+  frostTexture.colorSpace = THREE.SRGBColorSpace;
+}
+
+function empañarCompleto() {
+  if (!frostCtx) return;
+  frostCtx.fillStyle = 'rgba(220, 230, 240, 0.85)';
+  frostCtx.fillRect(0, 0, frostCanvas.width, frostCanvas.height);
+  for (let i = 0; i < 3000; i++) {
+    const x = Math.random() * frostCanvas.width;
+    const y = Math.random() * frostCanvas.height;
+    const r = Math.random() * 3 + 1;
+    frostCtx.fillStyle = `rgba(255, 255, 255, ${Math.random() * 0.5 + 0.3})`;
+    frostCtx.beginPath();
+    frostCtx.arc(x, y, r, 0, Math.PI * 2);
+    frostCtx.fill();
+  }
+  frostProgress = 1.0;
+  isClearingFrost = false;
+  if (frostTexture) frostTexture.needsUpdate = true;
+}
+
+function limpiarEscarchaEn(x, y, radio) {
+  if (!frostCtx || frostProgress <= 0) return;
+  const rect = renderer.domElement.getBoundingClientRect();
+  const canvasX = ((x - rect.left) / rect.width) * frostCanvas.width;
+  const canvasY = ((y - rect.top) / rect.height) * frostCanvas.height;
+  
+  frostCtx.globalCompositeOperation = 'destination-out';
+  const gradient = frostCtx.createRadialGradient(canvasX, canvasY, 0, canvasX, canvasY, radio);
+  gradient.addColorStop(0, 'rgba(255,255,255,1)');
+  gradient.addColorStop(1, 'rgba(255,255,255,0)');
+  frostCtx.fillStyle = gradient;
+  frostCtx.beginPath();
+  frostCtx.arc(canvasX, canvasY, radio, 0, Math.PI * 2);
+  frostCtx.fill();
+  frostCtx.globalCompositeOperation = 'source-over';
+  
+  if (frostTexture) frostTexture.needsUpdate = true;
+  
+  const data = frostCtx.getImageData(0, 0, frostCanvas.width, frostCanvas.height).data;
+  let transparentes = 0;
+  for (let i = 3; i < data.length; i += 4) {
+    if (data[i] < 50) transparentes++;
+  }
+  frostProgress = 1 - (transparentes / (frostCanvas.width * frostCanvas.height));
 }
 
 export function initThree() {
@@ -69,7 +120,7 @@ export function initThree() {
   controls.enabled = false;
   console.log('[three-scene] Controles creados');
 
-  scene.environment = createSimpleEnvironment(renderer);
+  scene.environment = createRoomEnvironment(renderer);
   scene.add(new THREE.AmbientLight(0xffffff, 0.8));
   const dirLight = new THREE.DirectionalLight(0xffffff, 1.5);
   dirLight.position.set(5, 10, 7);
@@ -77,7 +128,7 @@ export function initThree() {
   const fillLight = new THREE.DirectionalLight(0xffffff, 0.5);
   fillLight.position.set(-5, 0, 5);
   scene.add(fillLight);
-  console.log('[three-scene] Luces creadas');
+  console.log('[three-scene] Luces y RoomEnvironment creados');
 
   // Base
   const profilePoints = [];
@@ -165,6 +216,46 @@ export function initThree() {
   scene.add(snowParticles);
   console.log('[three-scene] Nieve creada');
 
+  // Capa de escarcha táctil
+  crearCapaEscarcha();
+  console.log('[three-scene] Capa de escarcha táctil creada');
+
+  // Eventos táctiles para limpiar escarcha
+  const canvas = renderer.domElement;
+  let isTouching = false;
+  
+  canvas.addEventListener('touchstart', (e) => {
+    if (frostProgress > 0.05) {
+      isTouching = true;
+      const touch = e.touches[0];
+      limpiarEscarchaEn(touch.clientX, touch.clientY, 40);
+    }
+  }, { passive: true });
+  
+  canvas.addEventListener('touchmove', (e) => {
+    if (isTouching && frostProgress > 0.05) {
+      const touch = e.touches[0];
+      limpiarEscarchaEn(touch.clientX, touch.clientY, 40);
+    }
+  }, { passive: true });
+  
+  canvas.addEventListener('touchend', () => { isTouching = false; });
+  canvas.addEventListener('touchcancel', () => { isTouching = false; });
+  
+  canvas.addEventListener('mousedown', (e) => {
+    if (frostProgress > 0.05) {
+      isTouching = true;
+      limpiarEscarchaEn(e.clientX, e.clientY, 40);
+    }
+  });
+  canvas.addEventListener('mousemove', (e) => {
+    if (isTouching && frostProgress > 0.05) {
+      limpiarEscarchaEn(e.clientX, e.clientY, 40);
+    }
+  });
+  canvas.addEventListener('mouseup', () => { isTouching = false; });
+  canvas.addEventListener('mouseleave', () => { isTouching = false; });
+
   // Cargar modelo 3D
   console.log('[three-scene] Cargando modelo 3D...');
   cargarModelo3D(scene, photoPlane).then((model) => { 
@@ -173,6 +264,10 @@ export function initThree() {
   }).catch((err) => {
     console.error('[three-scene] Error cargando modelo:', err);
   });
+
+  // Exponer cámara y controles para grabación de video
+  window.__threeCamera = camera;
+  window.__threeControls = controls;
 
   console.log('[three-scene] Iniciando animación...');
   animate();
@@ -248,10 +343,35 @@ export function updateRibbonModel(ribbonType) {
   textMesh.material.needsUpdate = true;
 }
 
-export function assembleGlobe() { isAssembling = true; assemblyProgress = 0; controls.enabled = true; }
-export function shake3DSnow() { snowVelocity.forEach(v => { v.currentSpeed = v.baseSpeed + (Math.random() * 0.08 + 0.05); v.sway += Math.random() * 5; }); }
-export function clearFrost3D() { isClearingFrost = true; }
-export function addFrost3D() { frostProgress = 1.0; isClearingFrost = false; if (globeGlass) { globeGlass.material.roughness = 0.6; globeGlass.material.opacity = 0.5; globeGlass.material.clearcoatRoughness = 0.5; globeGlass.material.needsUpdate = true; } }
+export function assembleGlobe() { 
+  console.log('[three-scene] Ensamblando esfera...');
+  isAssembling = true; 
+  assemblyProgress = 0; 
+  controls.enabled = true; 
+}
+
+export function shake3DSnow() { 
+  console.log('[three-scene] Agitando nieve...');
+  snowVelocity.forEach(v => { 
+    v.currentSpeed = v.baseSpeed + (Math.random() * 0.08 + 0.05); 
+    v.sway += Math.random() * 5; 
+  }); 
+}
+
+export function clearFrost3D() { 
+  console.log('[three-scene] Limpiando escarcha completamente...');
+  if (frostCtx) {
+    frostCtx.clearRect(0, 0, frostCanvas.width, frostCanvas.height);
+    frostProgress = 0;
+    if (frostTexture) frostTexture.needsUpdate = true;
+  }
+}
+
+export function addFrost3D() { 
+  console.log('[three-scene] Empañando completamente...');
+  empañarCompleto();
+}
+
 export function getRendererCanvas() { return renderer.domElement; }
 
 function onWindowResize() {
