@@ -13,8 +13,10 @@
   <script type="importmap">
     {
       "imports": {
-        "three": "./three.module.js?v=7",
-        "GLTFLoader": "./GLTFLoader.js?v=7"
+        "three": "./three.module.js?v=10",
+        "GLTFLoader": "./GLTFLoader.js?v=10",
+        "OrbitControls": "./OrbitControls.js?v=10",
+        "RoomEnvironment": "./RoomEnvironment.js?v=10"
       }
     }
   </script>
@@ -59,7 +61,8 @@
     <div class="action-grid">
       <button type="button" class="btn btn-shake" id="shakeBtn">Agitar nieve</button>
       <button type="button" class="btn btn-frost" id="frostBtn">Limpiar escarcha</button>
-      <button type="button" class="btn btn-video" id="videoBtn">Video ($1)</button>
+      <button type="button" class="btn btn-frost" id="refrostBtn" style="background: linear-gradient(145deg, #94a3b8, #64748b); color: white;">Empañar de nuevo</button>
+      <button type="button" class="btn btn-video" id="videoBtn">Grabar video (5s)</button>
       <button type="button" class="btn btn-share" id="shareBtn">Compartir</button>
     </div>
 
@@ -70,7 +73,7 @@
     <div class="modal-card">
       <h2>Generar clip de video</h2>
       <p>Cada generación de video tiene un costo de <strong>$1.00</strong>.</p>
-      <p class="modal-note">Modo de prueba: confirma para simular el pago y grabar 4 segundos de animación 3D.</p>
+      <p class="modal-note">Modo de prueba: confirma para simular el pago y grabar 5 segundos de animación 3D.</p>
       <div class="modal-actions">
         <button type="button" class="btn btn-cancel" id="cancelPayBtn">Cancelar</button>
         <button type="button" class="btn btn-confirm" id="confirmPayBtn">Pagar $1 y grabar</button>
@@ -133,7 +136,7 @@
     })();
   </script>
 
-  <script type="module" src="js/main.js?v=7"></script>
+  <script type="module" src="js/main.js?v=10"></script>
 
 </body>
 </html>
